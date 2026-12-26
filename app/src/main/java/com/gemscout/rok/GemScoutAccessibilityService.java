@@ -9,7 +9,7 @@ import android.content.IntentFilter;
 import android.graphics.Path;
 import android.os.Build;
 import android.os.Handler;
-import android.os.Looper;
+import android.os.Looper;\nimport android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.Locale;
@@ -36,7 +36,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
                 if ("com.gemscout.MAP_CANDIDATES".equals(intent.getAction())) {
                     tryCandidate(intent);
                 } else if ("com.gemscout.OCR_RESULT".equals(intent.getAction())) {
-                    confirmMine(intent.getStringExtra("ocr_text"));
+                    confirmMine(intent.getStringExtra("ocr_text"), intent.getLongExtra("capture_elapsed_ms", 0L));
                 } else if ("com.gemscout.STOP_AUTOMATION".equals(intent.getAction())) {
                     state=IDLE;
                 }
@@ -66,7 +66,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         // Walk ranked proposals until an unvisited central-map candidate is found.
         // The detector is experimental; the popup OCR gate below is mandatory before Gather.
         int pairs=Math.min(scores.length, centers.length/2);
-        long now=System.currentTimeMillis();
+        long now=SystemClock.elapsedRealtime();
         for(int i=0;i<pairs;i++) {
             int x=centers[i*2], y=centers[i*2+1];
             if(scores[i]<0.72f || x<fw*0.15f || x>fw*0.85f || y<fh*0.18f || y>fh*0.82f) continue;
@@ -80,7 +80,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
             boolean sent=dispatchGesture(gesture,null,null);
             if(!sent) { state=IDLE; continue; }
             handler.postDelayed(() -> {
-                if(state==WAIT_POPUP && System.currentTimeMillis()-lastTapAt>=6500) state=IDLE;
+                if(state==WAIT_POPUP && SystemClock.elapsedRealtime()-lastTapAt>=6500) state=IDLE;
             },6800);
             return;
         }
