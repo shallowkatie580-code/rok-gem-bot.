@@ -104,9 +104,19 @@ public class MainActivity extends Activity {
         root.addView(stop);
 
         Button accessibility = new Button(this);
-        accessibility.setText("تفعيل خدمة التفاعل التجريبية (إعدادات Android)");
+        accessibility.setText("فتح إعدادات خدمة الوصول");
         accessibility.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         root.addView(accessibility);
+
+        Button armAutomation = new Button(this);
+        armAutomation.setText("تسليح التفاعل التجريبي (غير موصى به)");
+        armAutomation.setOnClickListener(v -> {
+            Intent arm = new Intent("com.gemscout.ARM_AUTOMATION");
+            arm.setPackage(getPackageName());
+            sendBroadcast(arm);
+            status.setText("تم إرسال طلب تسليح التفاعل. لا تستعمله على حسابك الرئيسي: كاشف الخريطة غير موثوق وقد يضغط على هدف خاطئ.");
+        });
+        root.addView(armAutomation);
 
         Button analyze = new Button(this);
         analyze.setText("إعادة تحليل آخر صورة محفوظة");
@@ -114,7 +124,7 @@ public class MainActivity extends Activity {
         root.addView(analyze);
 
         TextView footer = new TextView(this);
-        footer.setText("\nأيقونة سون تزو خاصة بـGemScout. التحليل محلي. التفاعل التلقائي تجريبي وغير مختبر داخل اللعبة: كاشف النقاط الحمراء قد يختار هدفاً خاطئاً، لذلك لا تعتبره جاهزاً لجمع الجواهر. موافقة Android مطلوبة لكل جلسة التقاط وتفعيل خدمة الوصول يدوياً.");
+        footer.setText("\nأيقونة سون تزو خاصة بـGemScout. التحليل محلي. التفاعل معطّل افتراضياً حتى تضغط زر التسليح بشكل منفصل؛ وحتى بعد ذلك يبقى تجريبياً وغير مختبر وقد يضغط على هدف خاطئ. موافقة Android مطلوبة لكل جلسة التقاط وتفعيل خدمة الوصول يدوياً.");
         footer.setTextSize(13);
         footer.setTextColor(0xFF64748B);
         root.addView(footer);
