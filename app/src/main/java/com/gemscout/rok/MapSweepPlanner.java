@@ -113,4 +113,12 @@ public final class MapSweepPlanner {
         return Collections.unmodifiableList(swipes);
     }
 
+    /** Returns true only when observed image translation follows the drag direction. */
+    public static boolean matchesSwipeDirection(Swipe swipe, int dx, int dy) {
+        if (swipe == null || (dx == 0 && dy == 0)) return false;
+        int expectedX = Integer.compare(swipe.endX, swipe.startX);
+        int expectedY = Integer.compare(swipe.endY, swipe.startY);
+        return expectedX != 0 ? dx * expectedX > 0 : dy * expectedY > 0;
+    }
+
 }
