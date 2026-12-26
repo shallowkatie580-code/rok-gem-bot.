@@ -34,7 +34,7 @@ public class MapSweepPlannerTest {
         List<MapSweepPlanner.Point> points = MapSweepPlanner.create(900, 500, 4, 2, .1f);
         assertEquals(0, points.get(0).row);
         assertEquals(0, points.get(0).column);
-        assertEquals(0, points.get(3).column);
+        assertEquals(3, points.get(3).column);
         assertEquals(1, points.get(4).row);
         assertEquals(3, points.get(4).column);
         assertEquals(0, points.get(7).column);
