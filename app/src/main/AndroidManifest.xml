@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <queries>
+        <package android:name="com.lilithgame.roc.gp" />
+    </queries>
     <application android:allowBackup="false" android:label="GemScout"
         android:icon="@drawable/ic_gemscout_suntzu"
         android:roundIcon="@drawable/ic_gemscout_suntzu"
