@@ -57,6 +57,16 @@ public class MapSweepPlannerTest {
         assertEquals(360, swipes.get(2).startY - swipes.get(2).endY);
     }
 
+    @Test public void validatesObservedCameraTranslationDirection() {
+        MapSweepPlanner.Swipe left = new MapSweepPlanner.Swipe(800, 300, 200, 300);
+        MapSweepPlanner.Swipe up = new MapSweepPlanner.Swipe(500, 500, 500, 100);
+        assertTrue(MapSweepPlanner.matchesSwipeDirection(left, -4, 1));
+        assertFalse(MapSweepPlanner.matchesSwipeDirection(left, 4, 0));
+        assertTrue(MapSweepPlanner.matchesSwipeDirection(up, 1, -3));
+        assertFalse(MapSweepPlanner.matchesSwipeDirection(up, 0, 3));
+        assertFalse(MapSweepPlanner.matchesSwipeDirection(up, 0, 0));
+    }
+
     @Test public void rejectsUnsafeSweepDimensionsAndOverlap() {
         assertTrue(MapSweepPlanner.createSwipes(1000, 600, 11, 2, .1f, .25f).isEmpty());
         assertTrue(MapSweepPlanner.createSwipes(1000, 600, 2, 2, .1f, .05f).isEmpty());
