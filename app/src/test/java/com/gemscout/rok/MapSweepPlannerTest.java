@@ -39,4 +39,26 @@ public class MapSweepPlannerTest {
         assertEquals(3, points.get(4).column);
         assertEquals(0, points.get(7).column);
     }
+
+    @Test public void createsBoundedOverlappingCameraSwipes() {
+        List<MapSweepPlanner.Swipe> swipes =
+                MapSweepPlanner.createSwipes(1000, 600, 3, 2, .1f, .25f);
+        assertEquals(5, swipes.size());
+        for (MapSweepPlanner.Swipe swipe : swipes) {
+            assertTrue(swipe.startX >= 100 && swipe.startX <= 900);
+            assertTrue(swipe.endX >= 100 && swipe.endX <= 900);
+            assertTrue(swipe.startY >= 60 && swipe.startY <= 540);
+            assertTrue(swipe.endY >= 60 && swipe.endY <= 540);
+            assertTrue(swipe.startX != swipe.endX || swipe.startY != swipe.endY);
+        }
+        assertTrue(swipes.get(0).startX > swipes.get(0).endX);
+        assertTrue(swipes.get(2).startY > swipes.get(2).endY);
+    }
+
+    @Test public void rejectsUnsafeSweepDimensionsAndOverlap() {
+        assertTrue(MapSweepPlanner.createSwipes(1000, 600, 11, 2, .1f, .25f).isEmpty());
+        assertTrue(MapSweepPlanner.createSwipes(1000, 600, 2, 2, .1f, .05f).isEmpty());
+        assertTrue(MapSweepPlanner.createSwipes(1000, 600, 2, 2, .1f, .5f).isEmpty());
+    }
+
 }
