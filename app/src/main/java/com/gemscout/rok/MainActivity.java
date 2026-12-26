@@ -67,6 +67,11 @@ public class MainActivity extends Activity {
         capture.setOnClickListener(v -> requestScreenCapture());
         root.addView(capture);
 
+        Button stop = new Button(this);
+        stop.setText("إيقاف المراقبة");
+        stop.setOnClickListener(v -> stopMonitoring());
+        root.addView(stop);
+
         Button analyze = new Button(this);
         analyze.setText("إعادة تحليل آخر صورة محفوظة");
         analyze.setOnClickListener(v -> analyzeLastCapture());
@@ -96,6 +101,13 @@ public class MainActivity extends Activity {
             receiverRegistered = false;
         }
         super.onPause();
+    }
+
+    private void stopMonitoring() {
+        Intent stop = new Intent(this, ScreenCaptureService.class);
+        stop.setAction(ScreenCaptureService.ACTION_STOP);
+        startService(stop);
+        status.setText("طلبنا إيقاف المراقبة. تأكد من اختفاء إشعار GemScout ومؤشر مشاركة الشاشة.");
     }
 
     private void requestScreenCapture() {
