@@ -87,21 +87,24 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         }
     }
 
-    private void confirmMine(String raw) {
-        if(state!=WAIT_POPUP || System.currentTimeMillis()-lastTapAt>6500) return;
-        GemMineOcrAnalyzer.Observation mine=GemMineOcrAnalyzer.parse(raw);
-        if(!mine.isGemDeposit || (mine.level!=2 && mine.level!=1)
-                || !mine.gathererKnown || !mine.free || mine.reserves<=0) {
-            state=IDLE;
+    private void confirmMine(String raw, long capturedAt) {
+        long receivedAt = SystemClock.elapsedRealtime();
+        // Only trust a frame captured after the tap; reject stale or delayed OCR.
+        if (state != WAIT_POPUP || capturedAt < lastTapAt
+                || receivedAt - capturedAt > 6500L || capturedAt > receivedAt + 1000L) return;
+        GemMineOcrAnalyzer.Observation mine = GemMineOcrAnalyzer.parse(raw);
+        if (!mine.isGemDeposit || (mine.level != 2 && mine.level != 1)
+                || !mine.gathererKnown || !mine.free || mine.reserves <= 0) {
+            state = IDLE;
             return;
         }
-        if(!gameIsForeground()) { state=IDLE; return; }
-        boolean clicked=clickExact(getRootInActiveWindow(),"gather");
-        if(!clicked) clicked=clickExact(getRootInActiveWindow(),"جمع");
-        if(clicked) {
-            state=WAIT_MARCH;
-            handler.postDelayed(() -> { if(state==WAIT_MARCH) state=IDLE; },10000);
-        } else state=IDLE;
+        if (!gameIsForeground()) { state = IDLE; return; }
+        boolean clicked = clickExact(getRootInActiveWindow(), "gather");
+        if (!clicked) clicked = clickExact(getRootInActiveWindow(), "جمع");
+        if (clicked) {
+            state = WAIT_MARCH;
+            handler.postDelayed(() -> { if (state == WAIT_MARCH) state = IDLE; }, 10000);
+        } else state = IDLE;
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
