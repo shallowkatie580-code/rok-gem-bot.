@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gemscout_accessibility_description">يسمح لـGemScout بالنقر داخل Rise of Kingdoms فقط بعد التحقق من منجم جواهر فارغ عبر OCR.</string>
+</resources>
