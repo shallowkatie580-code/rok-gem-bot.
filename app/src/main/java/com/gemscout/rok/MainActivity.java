@@ -106,6 +106,12 @@ public class MainActivity extends Activity {
             sendBroadcast(arm);
             automationStatus.setText("تم إرسال طلب تشغيل التحكم. تأكد أن خدمة GemScout مفعّلة وأن اللعبة في المقدمة.");
         });
+        addButton(root, "بدء مسح الخريطة (تجريبي)", v -> {
+            Intent sweep = new Intent("com.gemscout.START_MAP_SWEEP");
+            sweep.setPackage(getPackageName());
+            sendBroadcast(sweep);
+            automationStatus.setText("طلبنا مسحاً محدوداً للخريطة. راقب اللعبة وأوقفه إذا تحركت الكاميرا بشكل غير متوقع.");
+        });
         addButton(root, "إيقاف التحكم الآلي فوراً", v -> {
             Intent stop = new Intent("com.gemscout.STOP_AUTOMATION");
             stop.setPackage(getPackageName());
