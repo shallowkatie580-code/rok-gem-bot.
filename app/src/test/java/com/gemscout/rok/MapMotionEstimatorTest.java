@@ -25,7 +25,7 @@ public class MapMotionEstimatorTest {
             if (nx >= 0 && nx < W && ny >= 0 && ny < H)
                 after[ny * W + nx] = before[y * W + x];
         }
-        MapMotionEstimator.Result result = MapMotionEstimator.estimate(before, after, W, H, 5);
+        MapMotionEstimator.Result result = MapMotionEstimator.estimate(before, after, W, H, 20, 12);
         assertTrue(result.translated);
         assertEquals(dx, result.dx);
         assertEquals(dy, result.dy);
