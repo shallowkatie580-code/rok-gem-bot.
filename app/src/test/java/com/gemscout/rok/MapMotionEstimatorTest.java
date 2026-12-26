@@ -33,14 +33,14 @@ public class MapMotionEstimatorTest {
     }
 
     @Test public void doesNotTreatIdenticalFramesAsMovement() {
-        int[] frame = texture();
+        int[] frame = texture(1234567);
         MapMotionEstimator.Result result = MapMotionEstimator.estimate(frame, frame.clone(), W, H, 5);
         assertFalse(result.translated);
     }
 
     @Test public void rejectsUncorrelatedFrameChanges() {
-        int[] before = texture();
-        int[] after = texture();
+        int[] before = texture(1234567);
+        int[] after = texture(7654321);
         // Independent textures have no stable global translation.
         MapMotionEstimator.Result result = MapMotionEstimator.estimate(before, after, W, H, 5);
         assertFalse(result.translated);
