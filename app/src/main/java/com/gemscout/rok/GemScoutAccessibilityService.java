@@ -63,22 +63,27 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         float[] scores=intent.getFloatArrayExtra("candidate_scores");
         int fw=intent.getIntExtra("frame_width",0), fh=intent.getIntExtra("frame_height",0);
         if(centers==null || centers.length<2 || scores==null || scores.length==0 || fw<=0 || fh<=0) return;
-        int x=centers[0], y=centers[1];
-        // Ignore weak proposals and screen chrome; only consider the central map viewport.
-        if(scores[0]<0.72f || x<fw*0.15f || x>fw*0.85f || y<fh*0.18f || y>fh*0.82f) return;
+        // Walk ranked proposals until an unvisited central-map candidate is found.
+        // The detector is experimental; the popup OCR gate below is mandatory before Gather.
+        int pairs=Math.min(scores.length, centers.length/2);
         long now=System.currentTimeMillis();
-        if(lastX>=0 && now-lastMineTapAt<25000 && Math.abs(x-lastX)<90 && Math.abs(y-lastY)<90) return;
-        lastX=x; lastY=y; lastMineTapAt=now;
-        state=WAIT_POPUP;
-        lastTapAt=System.currentTimeMillis();
-        Path path=new Path(); path.moveTo(x,y);
-        GestureDescription gesture=new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(path,0,90)).build();
-        boolean sent=dispatchGesture(gesture,null,null);
-        if(!sent) state=IDLE;
-        handler.postDelayed(() -> {
-            if(state==WAIT_POPUP && System.currentTimeMillis()-lastTapAt>=6500) state=IDLE;
-        },6800);
+        for(int i=0;i<pairs;i++) {
+            int x=centers[i*2], y=centers[i*2+1];
+            if(scores[i]<0.72f || x<fw*0.15f || x>fw*0.85f || y<fh*0.18f || y>fh*0.82f) continue;
+            if(lastX>=0 && now-lastMineTapAt<25000 && Math.abs(x-lastX)<90 && Math.abs(y-lastY)<90) continue;
+            lastX=x; lastY=y; lastMineTapAt=now;
+            state=WAIT_POPUP;
+            lastTapAt=now;
+            Path path=new Path(); path.moveTo(x,y);
+            GestureDescription gesture=new GestureDescription.Builder()
+                    .addStroke(new GestureDescription.StrokeDescription(path,0,90)).build();
+            boolean sent=dispatchGesture(gesture,null,null);
+            if(!sent) { state=IDLE; continue; }
+            handler.postDelayed(() -> {
+                if(state==WAIT_POPUP && System.currentTimeMillis()-lastTapAt>=6500) state=IDLE;
+            },6800);
+            return;
+        }
     }
 
     private void confirmMine(String raw) {
