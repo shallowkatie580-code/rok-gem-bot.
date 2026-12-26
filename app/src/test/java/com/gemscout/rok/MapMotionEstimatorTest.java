@@ -6,9 +6,9 @@ import static org.junit.Assert.*;
 public class MapMotionEstimatorTest {
     private static final int W = 48, H = 28;
 
-    private int[] texture() {
+    private int[] texture(int initialSeed) {
         int[] values = new int[W * H];
-        int seed = 1234567;
+        int seed = initialSeed;
         for (int i = 0; i < values.length; i++) {
             seed = seed * 1103515245 + 12345;
             values[i] = 35 + ((seed >>> 16) & 0x7f);
@@ -17,7 +17,7 @@ public class MapMotionEstimatorTest {
     }
 
     @Test public void detectsCoherentCameraTranslationAndDirection() {
-        int[] before = texture();
+        int[] before = texture(1234567);
         int[] after = new int[W * H];
         int dx = 3, dy = -2;
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
