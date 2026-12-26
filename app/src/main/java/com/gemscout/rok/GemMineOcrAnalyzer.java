@@ -61,7 +61,8 @@ public final class GemMineOcrAnalyzer {
         boolean none = gathererKnown && (gatherer.matches("none\\W*") || gatherer.matches("no one\\W*") || gatherer.matches("لا أحد\\W*"));
         boolean free = none;
         boolean occupied = gathererKnown && !none && !gatherer.isEmpty();
-        boolean isGemDeposit = level >= 1 && level <= 4 && reserves >= 0 && (gemWords || depositWords);
+        // Require both the gem keyword and a deposit/mine keyword; generic food/wood deposits must never qualify.
+        boolean isGemDeposit = level >= 1 && level <= 4 && reserves >= 0 && gemWords && depositWords;
         float confidence = isGemDeposit ? (gathererKnown ? 0.96f : 0.80f) : 0f;
         return new Observation(level, reserves, gatherer, gathererKnown, free, occupied, isGemDeposit, confidence);
     }
