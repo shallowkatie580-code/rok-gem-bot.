@@ -9,6 +9,7 @@ import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -19,11 +20,12 @@ import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import java.io.File;
 
-/** User-consented, read-only GemScout assistant. It never clicks or swipes in the game. */
+/** User-enabled accessibility helper; capture and automation require explicit Android consent. */
 public class MainActivity extends Activity {
     private static final int REQUEST_CAPTURE = 41;
     private TextView status;
     private TextView mapStatus;
+    private TextView automationStatus;
     private boolean receiverRegistered;
     private final BroadcastReceiver liveResults = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -34,10 +36,14 @@ public class MainActivity extends Activity {
             } else if ("com.gemscout.MAP_CANDIDATES".equals(intent.getAction())) {
                 int count = intent.getIntExtra("candidate_count", 0);
                 float confidence = intent.getFloatExtra("best_confidence", 0f);
-                mapStatus.setText("تحليل بصري تجريبي: " + count
+                mapStatus.setText("اقتراحات بصرية تجريبية: " + count
                         + " نقاط حمراء مرشحة" + (count > 0
                         ? " — أعلى ثقة " + Math.round(confidence * 100f) + "%"
-                        : "") + ". هاد النقاط ماشي مناجم مؤكدة؛ ما كاين حتى نقر أو تحريك تلقائي.");
+                        : "") + ". النقاط ليست مناجم مؤكدة.");
+            } else if ("com.gemscout.MAP_SWEEP_STATUS".equals(intent.getAction())) {
+                automationStatus.setText(intent.getStringExtra("status"));
+            } else if ("com.gemscout.MARCH_FLEET_STATUS".equals(intent.getAction())) {
+                automationStatus.setText(intent.getStringExtra("status"));
             }
         }
     };
@@ -64,48 +70,65 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("مساعد آمن لتحليل مناجم الجواهر");
+        subtitle.setText("مساعد تحليل وتحكم اختياري في Rise of Kingdoms");
         subtitle.setTextSize(17);
         subtitle.setTextColor(0xFF475569);
         subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(0, 8, 0, 20);
+        subtitle.setPadding(0, 8, 0, 16);
         root.addView(subtitle);
 
         status = new TextView(this);
-        status.setText("التحليل المحلي كيبدا غير من بعد موافقتك على مشاركة الشاشة.");
-        status.setTextSize(16);
+        status.setText("التقاط الشاشة يحتاج موافقة Android.");
+        status.setTextSize(15);
         status.setTextColor(0xFF263238);
-        status.setPadding(0, 18, 0, 12);
+        status.setPadding(0, 12, 0, 8);
         root.addView(status);
 
         mapStatus = new TextView(this);
-        mapStatus.setText("اقتراحات الخريطة التجريبية: في انتظار صورة اللعبة.");
+        mapStatus.setText("اقتراحات الخريطة: في انتظار صورة اللعبة.");
         mapStatus.setTextSize(14);
         mapStatus.setTextColor(0xFF7C4A03);
-        mapStatus.setPadding(0, 4, 0, 18);
+        mapStatus.setPadding(0, 4, 0, 8);
         root.addView(mapStatus);
 
-        Button capture = new Button(this);
-        capture.setText("بدء تحليل الشاشة بموافقة Android");
-        capture.setOnClickListener(v -> requestScreenCapture());
-        root.addView(capture);
+        automationStatus = new TextView(this);
+        automationStatus.setText("التحكم الآلي متوقف حتى تفعّل خدمة GemScout من إعدادات إمكانية الوصول.");
+        automationStatus.setTextSize(14);
+        automationStatus.setTextColor(0xFF7C2D12);
+        automationStatus.setPadding(0, 4, 0, 12);
+        root.addView(automationStatus);
 
-        Button stop = new Button(this);
-        stop.setText("إيقاف تحليل الشاشة");
-        stop.setOnClickListener(v -> stopMonitoring());
-        root.addView(stop);
-
-        Button analyze = new Button(this);
-        analyze.setText("إعادة تحليل آخر صورة محفوظة");
-        analyze.setOnClickListener(v -> analyzeLastCapture());
-        root.addView(analyze);
+        addButton(root, "فتح إعدادات إمكانية الوصول", v ->
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        addButton(root, "تشغيل التحكم الآلي", v -> {
+            Intent arm = new Intent("com.gemscout.ARM_AUTOMATION");
+            arm.setPackage(getPackageName());
+            sendBroadcast(arm);
+            automationStatus.setText("تم إرسال طلب تشغيل التحكم. تأكد أن خدمة GemScout مفعّلة وأن اللعبة في المقدمة.");
+        });
+        addButton(root, "إيقاف التحكم الآلي فوراً", v -> {
+            Intent stop = new Intent("com.gemscout.STOP_AUTOMATION");
+            stop.setPackage(getPackageName());
+            sendBroadcast(stop);
+            automationStatus.setText("تم إرسال طلب إيقاف التحكم الآلي.");
+        });
+        addButton(root, "بدء تحليل الشاشة بموافقة Android", v -> requestScreenCapture());
+        addButton(root, "إيقاف تحليل الشاشة", v -> stopMonitoring());
+        addButton(root, "إعادة تحليل آخر صورة محفوظة", v -> analyzeLastCapture());
 
         TextView footer = new TextView(this);
-        footer.setText("\nGemScout كيقرأ الشاشة فقط بعد موافقتك. ما كيضغطش، ما كيسحبش الخريطة، وما كيتحكمش فاللعبة. علامات الخريطة الحمراء تجريبية وما كتأكدش وجود منجم. الأولوية المقترحة: منجم مستوى 2 ثم مستوى 1 إذا ما توفرش مستوى 2.");
-        footer.setTextSize(13);
+        footer.setText("\nمهم: خاصية Accessibility كتحتاج تفعيل يدوي من إعدادات Android. التقاط الشاشة كيحتاج موافقة مستقلة. التعرف على النقاط الحمراء تجريبي ولا يؤكد وجود منجم؛ لذلك لا تعتبر هذه النسخة مضمونة لجمع الجواهر أو لاختيار المستوى 2 قبل المستوى 1. أوقف التحكم فوراً إذا ظهرت نقرات غير متوقعة. لا يوجد تجاوز لـ Play Protect.");
+        footer.setTextSize(12);
         footer.setTextColor(0xFF64748B);
         root.addView(footer);
         setContentView(root);
+    }
+
+    private void addButton(LinearLayout root, String label, android.view.View.OnClickListener listener) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setOnClickListener(listener);
+        root.addView(button);
     }
 
     @Override protected void onResume() {
@@ -114,6 +137,8 @@ public class MainActivity extends Activity {
             IntentFilter filter = new IntentFilter();
             filter.addAction("com.gemscout.OCR_RESULT");
             filter.addAction("com.gemscout.MAP_CANDIDATES");
+            filter.addAction("com.gemscout.MAP_SWEEP_STATUS");
+            filter.addAction("com.gemscout.MARCH_FLEET_STATUS");
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(liveResults, filter, Context.RECEIVER_NOT_EXPORTED);
             else registerReceiver(liveResults, filter);
             receiverRegistered = true;
@@ -152,7 +177,7 @@ public class MainActivity extends Activity {
         service.putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
         else startService(service);
-        status.setText("تمت الموافقة. رجع للعبة خلال 5 ثوانٍ. التحليل محلي وقراءة فقط.");
+        status.setText("تمت الموافقة. رجع للعبة خلال 5 ثوانٍ.");
     }
 
     private void analyzeLastCapture() {
