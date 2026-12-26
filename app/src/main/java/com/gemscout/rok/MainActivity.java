@@ -34,10 +34,18 @@ public class MainActivity extends Activity {
             } else if ("com.gemscout.MAP_CANDIDATES".equals(intent.getAction())) {
                 int count = intent.getIntExtra("candidate_count", 0);
                 float confidence = intent.getFloatExtra("best_confidence", 0f);
+                int[] centers = intent.getIntArrayExtra("candidate_centers");
+                StringBuilder positions = new StringBuilder();
+                if (centers != null) {
+                    for (int i = 0; i + 1 < centers.length; i += 2) {
+                        if (i > 0) positions.append("؛ ");
+                        positions.append("(").append(centers[i]).append(",").append(centers[i + 1]).append(")");
+                    }
+                }
                 mapStatus.setText("تحليل بصري تجريبي: " + count
                         + " نقاط حمراء مرشحة" + (count > 0
-                        ? " — أعلى ثقة " + Math.round(confidence * 100f) + "%"
-                        : "") + ". مازال خاص تأكيدها بقراءة نافذة المنجم.");
+                        ? " — أعلى ثقة " + Math.round(confidence * 100f) + "% — إحداثيات تقريبية: " + positions
+                        : "") + ". الإحداثيات للتشخيص فقط وليست تأكيداً لمناجم.");
             }
         }
     };
