@@ -34,7 +34,7 @@ public class MapMotionEstimatorTest {
 
     @Test public void doesNotTreatIdenticalFramesAsMovement() {
         int[] frame = texture(1234567);
-        MapMotionEstimator.Result result = MapMotionEstimator.estimate(frame, frame.clone(), W, H, 5);
+        MapMotionEstimator.Result result = MapMotionEstimator.estimate(frame, frame.clone(), W, H, 20, 12);
         assertFalse(result.translated);
     }
 
