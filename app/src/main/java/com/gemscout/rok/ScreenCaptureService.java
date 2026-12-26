@@ -156,45 +156,20 @@ public class ScreenCaptureService extends Service {
             }
         }
         if (previousMapLuma != null && previousMapLuma.length == current.length) {
-            int baseline = motionSad(previousMapLuma, current, cols, rows, 0, 0);
-            int best = Integer.MAX_VALUE, bestDx = 0, bestDy = 0;
-            for (int dy = -maxShift; dy <= maxShift; dy++) {
-                for (int dx = -maxShift; dx <= maxShift; dx++) {
-                    if (dx == 0 && dy == 0) continue;
-                    int score = motionSad(previousMapLuma, current, cols, rows, dx, dy);
-                    if (score < best) { best = score; bestDx = dx; bestDy = dy; }
-                }
-            }
-            float improvement = baseline <= 0 ? 0f : (baseline - best) / (float) baseline;
-            boolean translated = (Math.abs(bestDx) + Math.abs(bestDy) >= 1)
-                    && improvement >= 0.16f && best <= 48;
+            MapMotionEstimator.Result result =
+                    MapMotionEstimator.estimate(previousMapLuma, current, cols, rows, maxShift);
             Intent event = new Intent("com.gemscout.MAP_MOTION");
             event.setPackage(getPackageName());
-            event.putExtra("motion_detected", translated);
-            event.putExtra("baseline_error", baseline);
-            event.putExtra("matched_error", best);
-            event.putExtra("match_improvement", improvement);
-            event.putExtra("motion_dx_cells", bestDx);
-            event.putExtra("motion_dy_cells", bestDy);
+            event.putExtra("motion_detected", result.translated);
+            event.putExtra("baseline_error", result.baselineError);
+            event.putExtra("matched_error", result.matchedError);
+            event.putExtra("match_improvement", result.improvement);
+            event.putExtra("motion_dx_cells", result.dx);
+            event.putExtra("motion_dy_cells", result.dy);
             event.putExtra("capture_elapsed_ms", SystemClock.elapsedRealtime());
             sendBroadcast(event);
         }
         previousMapLuma = current;
-    }
-
-    private int motionSad(int[] previous, int[] current, int width, int height,
-                          int dx, int dy) {
-        int total = 0, samples = 0;
-        int marginX = Math.abs(dx), marginY = Math.abs(dy);
-        for (int y = marginY; y < height - marginY; y++) {
-            int cy = y + dy;
-            for (int x = marginX; x < width - marginX; x++) {
-                int cx = x + dx;
-                total += Math.abs(previous[y * width + x] - current[cy * width + cx]);
-                samples++;
-            }
-        }
-        return samples == 0 ? Integer.MAX_VALUE : total / samples;
     }
 
     private void saveSample(ImageReader reader, DisplayMetrics metrics) {
