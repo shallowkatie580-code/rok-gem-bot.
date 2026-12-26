@@ -50,6 +50,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     private int state=IDLE;
     private final MarchFleetController fleet = new MarchFleetController();
     private MarchFleetPlanner.Assignment pendingAssignment;
+    private int nextMineReservationId;
     private static final long MARCH_OBSERVATION_TTL_MS = 15000L;
     private long lastTapAt;
     private int lastX=-1, lastY=-1;
@@ -304,6 +305,8 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         }
         if (!gameIsForeground()) { state = IDLE; return; }
         List<MineCandidate> oneMine = new ArrayList<>();
+        int mineReservationId = nextMineReservationId++;
+        for (int i = 0; i < mineReservationId; i++) oneMine.add(null);
         oneMine.add(new MineCandidate(mine.level, false, mine.confidence, 0f));
         List<MarchFleetPlanner.Assignment> plan = fleet.plan(oneMine,
                 SystemClock.elapsedRealtime(), MARCH_OBSERVATION_TTL_MS, 0.80f);
