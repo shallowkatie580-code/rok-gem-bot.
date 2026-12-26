@@ -4,15 +4,15 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Tolerant OCR parser for Rise of Kingdoms gem-deposit popups. */
+/** Tolerant OCR parser for English and Arabic Rise of Kingdoms gem-deposit popups. */
 public final class GemMineOcrAnalyzer {
     private static final Pattern LEVEL_FIRST = Pattern.compile("(?:level|lvl)\\s*[:：#-]?\\s*([1-4])", Pattern.CASE_INSENSITIVE);
     private static final Pattern LEVEL_AFTER = Pattern.compile("([1-4])\\s*(?:level|lvl)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern AR_LEVEL = Pattern.compile("(?:المستوى|مستوى)\\s*[:：#-]?\\s*([1-4])");
     private static final Pattern RESERVES = Pattern.compile("(?:reserves?|remaining|available|gems?\\s*(?:left|remaining))\\s*[:：=-]?\\s*([0-9oIl, .]+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern AR_RESERVES = Pattern.compile("(?:الاحتياطي|المخزون|المتبقي|الجواهر المتبقية)\\s*[:：=-]?\\s*([0-9٠-٩,، .]+)");
     private static final Pattern NUMBER = Pattern.compile("[0-9]+");
-    private static final Pattern GATHERER = Pattern.compile("(?:gatherer|gathering|collector|الجامع|المجمع)\\\\s*[:：=-]?\\\\s*([^\\\\r\\\\n]+)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern AR_LEVEL = Pattern.compile("(?:المستوى|مستوى)\\\\s*[:：#-]?\\\\s*([1-4])");
-    private static final Pattern AR_RESERVES = Pattern.compile("(?:الاحتياطي|المخزون|المتبقي|الجواهر المتبقية)\\\\s*[:：=-]?\\\\s*([0-9٠-٩,، .]+)");
+    private static final Pattern GATHERER = Pattern.compile("(?:gatherer|gathering|collector|الجامع|المجمع)\\s*[:：=-]?\\s*([^\\r\\n]+)", Pattern.CASE_INSENSITIVE);
 
     private GemMineOcrAnalyzer() {}
 
@@ -29,7 +29,7 @@ public final class GemMineOcrAnalyzer {
 
     private static int readNumber(String value) {
         if (value == null) return -1;
-        String cleaned = value.replace(",", "").replace(" ", "").replace(".", "");
+        String cleaned = value.replace(",", "").replace("،", "").replace(" ", "").replace(".", "");
         cleaned = cleaned.replace('I','1').replace('l','1');
         Matcher m = NUMBER.matcher(cleaned);
         return m.find() ? Integer.parseInt(m.group()) : -1;
@@ -40,17 +40,32 @@ public final class GemMineOcrAnalyzer {
         String normalized = normalize(source);
         boolean gemWords = normalized.contains("gem") || normalized.contains("جواهر") || normalized.contains("جوهر");
         boolean depositWords = normalized.contains("deposit") || normalized.contains("mine") || normalized.contains("منجم");
-        Matcher lm = LEVEL_FIRST.matcher(normalized);
-        if (!lm.find()) lm = LEVEL_AFTER.matcher(normalized);
-        int level = lm.find(0) ? Integer.parseInt(lm.group(1)) : 0;
 
+        int level = 0;
+        Matcher lm = LEVEL_FIRST.matcher(normalized);
+        if (lm.find()) level = Integer.parseInt(lm.group(1));
+        if (level == 0) {
+            Matcher arabicLevel = AR_LEVEL.matcher(normalized);
+            if (arabicLevel.find()) level = Integer.parseInt(arabicLevel.group(1));
+        }
+        if (level == 0) {
+            Matcher reversed = LEVEL_AFTER.matcher(normalized);
+            if (reversed.find()) level = Integer.parseInt(reversed.group(1));
+        }
+
+        int reserves = -1;
         Matcher rm = RESERVES.matcher(normalized);
-        int reserves = rm.find() ? readNumber(rm.group(1)) : -1;
+        if (rm.find()) reserves = readNumber(rm.group(1));
         if (reserves < 0) {
-            // OCR sometimes splits the label and value onto adjacent lines.
+            Matcher arabicReserves = AR_RESERVES.matcher(normalized);
+            if (arabicReserves.find()) reserves = readNumber(arabicReserves.group(1));
+        }
+        if (reserves < 0) {
             String[] lines = normalized.split("\\r?\\n");
             for (int i = 0; i < lines.length - 1; i++) {
-                if (lines[i].contains("reserve") || lines[i].contains("remaining")) {
+                if (lines[i].contains("reserve") || lines[i].contains("remaining")
+                        || lines[i].contains("المتبقي") || lines[i].contains("المخزون")
+                        || lines[i].contains("الاحتياطي")) {
                     reserves = readNumber(lines[i + 1]);
                     if (reserves >= 0) break;
                 }
@@ -60,12 +75,12 @@ public final class GemMineOcrAnalyzer {
         Matcher gm = GATHERER.matcher(normalized);
         boolean gathererKnown = gm.find();
         String gatherer = gathererKnown ? gm.group(1).trim() : "";
-        boolean none = gathererKnown && (gatherer.matches("none\\\\W*") || gatherer.matches("no one\\\\W*")
-                || gatherer.matches("لا أحد\\\\W*") || gatherer.matches("لا يوجد\\\\W*")
-                || gatherer.matches("لايوجد\\\\W*") || gatherer.matches("فارغ\\\\W*"));
+        boolean none = gathererKnown && (gatherer.matches("none\\W*")
+                || gatherer.matches("no one\\W*") || gatherer.matches("لا أحد\\W*")
+                || gatherer.matches("لا يوجد\\W*") || gatherer.matches("لايوجد\\W*")
+                || gatherer.matches("فارغ\\W*"));
         boolean free = none;
         boolean occupied = gathererKnown && !none && !gatherer.isEmpty();
-        // Require both the gem keyword and a deposit/mine keyword; generic food/wood deposits must never qualify.
         boolean isGemDeposit = level >= 1 && level <= 4 && reserves >= 0 && gemWords && depositWords;
         float confidence = isGemDeposit ? (gathererKnown ? 0.96f : 0.80f) : 0f;
         return new Observation(level, reserves, gatherer, gathererKnown, free, occupied, isGemDeposit, confidence);
@@ -87,7 +102,7 @@ public final class GemMineOcrAnalyzer {
                     + ((rawText == null || rawText.trim().isEmpty()) ? "(ما تقرا حتى نص)" : rawText);
             String state = !gathererKnown ? "حالة الجامع غير معروفة — ما نعتابروش المنجم فارغ"
                     : free ? "فارغ" : "مشغول (" + gatherer + ")";
-            return String.format(Locale.ROOT, "تم التعرف على منجم جواهر\\nالمستوى: %d\\nالجواهر المتبقية: %d\\nالحالة: %s\\nثقة القراءة: %.0f%%\\n\\nالنص المقروء:\\n%s",
+            return String.format(Locale.ROOT, "تم التعرف على منجم جواهر\nالمستوى: %d\nالجواهر المتبقية: %d\nالحالة: %s\nثقة القراءة: %.0f%%\n\nالنص المقروء:\n%s",
                     level, reserves, state, confidence * 100f, rawText == null ? "" : rawText);
         }
     }
