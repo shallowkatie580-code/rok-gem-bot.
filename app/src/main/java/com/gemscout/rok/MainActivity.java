@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     private static final int REQUEST_CAPTURE = 41;
     private TextView status;
     private TextView mapStatus;
+    private TextView marchStatus;
     private boolean receiverRegistered;
     private final BroadcastReceiver liveResults = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -31,6 +32,9 @@ public class MainActivity extends Activity {
                 String raw = intent.getStringExtra("ocr_text");
                 GemMineOcrAnalyzer.Observation observation = GemMineOcrAnalyzer.parse(raw);
                 status.setText(observation.toDisplayText(raw));
+            } else if ("com.gemscout.MARCH_FLEET_STATUS".equals(intent.getAction())) {
+                String fleet = intent.getStringExtra("status");
+                marchStatus.setText(fleet == null ? "حالة المسيرات غير متاحة حالياً." : fleet);
             } else if ("com.gemscout.MAP_CANDIDATES".equals(intent.getAction())) {
                 int count = intent.getIntExtra("candidate_count", 0);
                 float confidence = intent.getFloatExtra("best_confidence", 0f);
@@ -94,6 +98,13 @@ public class MainActivity extends Activity {
         mapStatus.setTextColor(0xFF7C4A03);
         mapStatus.setPadding(0, 4, 0, 18);
         root.addView(mapStatus);
+
+        marchStatus = new TextView(this);
+        marchStatus.setText("المسيرات الخمسة: في انتظار قراءة الحالات من واجهة اللعبة.");
+        marchStatus.setTextSize(14);
+        marchStatus.setTextColor(0xFF1E3A5F);
+        marchStatus.setPadding(0, 4, 0, 18);
+        root.addView(marchStatus);
 
         Button capture = new Button(this);
         capture.setText("بدء المراقبة التلقائية بموافقة Android");
@@ -162,9 +173,15 @@ public class MainActivity extends Activity {
             filter.addAction("com.gemscout.OCR_RESULT");
             filter.addAction("com.gemscout.MAP_CANDIDATES");
             filter.addAction("com.gemscout.MAP_SWEEP_STATUS");
+            filter.addAction("com.gemscout.MARCH_FLEET_STATUS");
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(liveResults, filter, Context.RECEIVER_NOT_EXPORTED);
             else registerReceiver(liveResults, filter);
             receiverRegistered = true;
+        }
+        String savedFleetStatus = getSharedPreferences("gemscout_state", MODE_PRIVATE)
+                .getString("march_fleet_status", null);
+        if (savedFleetStatus != null && !savedFleetStatus.isEmpty()) {
+            marchStatus.setText(savedFleetStatus);
         }
         String savedSweepStatus = getSharedPreferences("gemscout_state", MODE_PRIVATE)
                 .getString("map_sweep_status", null);
