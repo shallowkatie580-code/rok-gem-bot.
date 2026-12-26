@@ -53,6 +53,8 @@ public class MapSweepPlannerTest {
         }
         assertTrue(swipes.get(0).startX > swipes.get(0).endX);
         assertTrue(swipes.get(2).startY > swipes.get(2).endY);
+        assertEquals(600, swipes.get(0).startX - swipes.get(0).endX);
+        assertEquals(360, swipes.get(2).startY - swipes.get(2).endY);
     }
 
     @Test public void rejectsUnsafeSweepDimensionsAndOverlap() {
