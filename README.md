@@ -1,35 +1,26 @@
-# GemScout — Android prototype
+# GemScout — read-only Android assistant
 
-Android prototype for a Rise of Kingdoms gem-mine assistant.
+GemScout is a user-consented, local-only visual assistant prototype for Rise of Kingdoms.
 
-## Included
-- User-approved Android MediaProjection screen capture while a session is active.
-- On-device ML Kit OCR and conservative gem-deposit popup parsing.
-- Mine ranking logic prioritizing free Level 2 deposits, then Level 1.
-- Experimental red-region map proposals.
-- An explicit, user-started 3×3 serpentine map sweep using AccessibilityService drag gestures, with 62% viewport overlap, progress broadcasts, and a stop control. The sweep request is queued from the app, then GemScout returns to Rise of Kingdoms and starts the gestures once the game is foregrounded. The map must already be open manually.
-- Popup OCR must identify a Level 1/2 gem deposit, known-free gatherer and positive reserves before the service attempts Gather; it then attempts the exact March control.
-- Unit tests for OCR parsing, mine ranking, map planning, march assignment and synthetic image proposals.
+## Safety changes in this build
+- Removed the AccessibilityService declaration from the installed app.
+- Removed all game-clicking, map-swipe, automation-arming, and march-dispatch controls from the app UI.
+- No game input is sent. The app only samples the screen after the Android MediaProjection consent prompt and analyzes captured text/images locally.
+- Android's MediaProjection consent is required for each capture session.
+- No game password or account credentials are requested.
 
-## Not ready for unattended farming
-This is **not an Ardega equivalent and is not a verified hands-off farming bot**.
+## Current analysis capabilities
+- On-device ML Kit OCR for visible text and gem-deposit popup parsing.
+- Experimental red-region map proposals. These are NOT confirmed gem mines and can match unrelated red UI/map objects.
+- The intended ranking policy is Level 2 gem mines first, then Level 1 when no Level 2 option is available. Reliable map marker recognition across zoom levels is not yet validated.
+- The app does not read reliable live march availability or dispatch marches. The player chooses and sends a march manually in the game.
 
-The current map detector looks for red pixel regions. Public guides describe a small white gem marker in zoomed-out/dot map mode, so this red-region detector is not a reliable match for the real map marker. It can propose unrelated red UI or map objects. The AccessibilityService may therefore tap the wrong map object, and Unity game controls may not be exposed as accessibility nodes. The popup OCR gate reduces the chance of dispatching from an unrelated popup, but it does not make map recognition reliable.
+## Important limitations
+This is a read-only assistant prototype, not an unattended farming bot and not an Ardega equivalent. A successful build or unit tests do not prove that OCR or map proposals work reliably in the live game. It still needs representative in-game validation on the target HONOR Android 14 device.
 
-The map sweep now waits after each Android-accepted drag for a coherent global translation match between consecutive 48×28 grayscale samples from the central screen region. It estimates horizontal/vertical displacement and direction, compares each shifted match against a baseline over the same overlap, rejects weak or low-overlap matches, and stops if no acceptable match appears within 6.5 seconds. This is stronger than a simple changed-pixel count, but animations or repeated textures may still fool it, and the thresholds have only synthetic unit-test coverage—not validation on a real Rise of Kingdoms screen. It does not identify map landmarks, derive world coordinates, or prove full map coverage. It must be tested on the target device and game UI. The app still lacks validated map-marker recognition across zoom levels, reliable mine identification, live five-march state tracking, troop/commander selection, reliable march availability checks, and gathering-chain management. The interaction attempt has not been tested on a real device/game session. Do not treat a successful APK build or unit tests as proof that in-game automation works.
-
-A real completion requires representative in-game map samples across zoom levels and device layouts, then device-level validation of each tap and dispatch step. Public popup screenshots alone are not enough to train or validate map-marker detection.
-
-## Android permissions and privacy
-- Android requires the user to approve MediaProjection screen capture for each session; capture cannot be silently enabled.
-- AccessibilityService must be explicitly enabled in Android Settings by the user.
-- No game password or account credentials are requested. OCR and image analysis run locally.
-- The user can stop monitoring in the app or through Android system controls.
+## Google Play Protect
+Removing Accessibility-based game interaction reduces the app's requested capability and attack surface, but does not guarantee Play Protect will stop warning. Play Protect may warn about sideloaded or unrecognized APKs independently. Do not disable Play Protect or bypass its warning. If a warning persists, use Play Protect's details/report flow and distribute through a trusted, reviewed channel. This repository's CI debug APK is a test build, not a Play-distributed release.
 
 ## Build
 Android Gradle Plugin 8.7.3, Gradle 8.9, JDK 17, Android SDK 35.
 Run `gradle testDebugUnitTest assembleDebug` in an Android SDK environment.
-
-
-## Explicit interaction arming
-Accessibility interaction is disarmed by default, including after service restart. Enabling Android Accessibility alone does not permit taps. The user must separately press the in-app experimental arming button; the app's Stop action disarms it again. This is a safety guard, not proof that the experimental detector is accurate or that automated gathering is ready.
