@@ -43,24 +43,24 @@ public class MainActivity extends Activity {
         root.addView(subtitle);
 
         status = new TextView(this);
-        status.setText("الحالة: التقاط الشاشة وتحليل نص نافذة المنجم متاحان. افتح نافذة منجم الجواهر داخل اللعبة ثم التقط الشاشة وحللها.");
+        status.setText("الحالة: التحليل التلقائي المحلي كيتفعل أثناء جلسة مشاركة الشاشة. افتح اللعبة ووافق على مشاركة الشاشة.");
         status.setTextSize(16);
         status.setTextColor(0xFF263238);
         status.setPadding(0, 18, 0, 24);
         root.addView(status);
 
         Button capture = new Button(this);
-        capture.setText("التقاط صورة الشاشة بموافقتي");
+        capture.setText("بدء المراقبة التلقائية بموافقة Android");
         capture.setOnClickListener(v -> requestScreenCapture());
         root.addView(capture);
 
         Button analyze = new Button(this);
-        analyze.setText("تحليل آخر صورة والتعرف على المنجم");
+        analyze.setText("إعادة تحليل آخر صورة محفوظة");
         analyze.setOnClickListener(v -> analyzeLastCapture());
         root.addView(analyze);
 
         TextView footer = new TextView(this);
-        footer.setText("\nالتحليل محلي على الهاتف. لا تُرسل الصور إلى خادم ولا نطلب كلمة مرور اللعبة.");
+        footer.setText("\nالمراقبة والتحليل محليان على الهاتف. لا تُرفع الصور إلى خادم. خاص موافقة Android فكل جلسة، وتقدر توقفها من إشعار النظام. هاد النسخة ما زالت ما كتقلبش تلقائياً فالخريطة وما كتحركش المسيرات.");
         footer.setTextSize(13);
         footer.setTextColor(0xFF64748B);
         root.addView(footer);
@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         service.putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
         else startService(service);
-        status.setText("تمت الموافقة! عندك 7 ثواني ترجع للعبة وتخلي نافذة منجم الجواهر باينة. غادي نلتقط الشاشة من بعد.");
+        status.setText("تمت الموافقة. رجع للعبة خلال 5 ثوانٍ. GemScout غادي ياخذ عينات كل 3 ثوانٍ ويحلل النص محلياً حتى توقف مشاركة الشاشة من إشعار Android.");
     }
 
     private void analyzeLastCapture() {
