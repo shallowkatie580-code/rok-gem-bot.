@@ -16,8 +16,8 @@ import android.media.ImageReader;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.Build;
-import android.os.IBinder;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
@@ -29,12 +29,9 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.ByteBuffer;
+import java.util.List;
 
-/**
- * User-consented, foreground screen sampler. Android's MediaProjection
- * indicator remains visible and the OS can revoke the session at any time.
- * Frames are sampled locally; no network upload and no game input is sent.
- */
+/** User-consented foreground screen sampler; local-only, no game input. */
 public class ScreenCaptureService extends Service {
     public static final String ACTION_STOP = "com.gemscout.STOP_CAPTURE";
     public static final String EXTRA_RESULT_CODE = "result_code";
@@ -88,12 +85,8 @@ public class ScreenCaptureService extends Service {
         } else {
             wm.getDefaultDisplay().getRealMetrics(metrics);
         }
-        imageReader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels,
-                PixelFormat.RGBA_8888, 3);
+        imageReader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels, PixelFormat.RGBA_8888, 3);
         imageReader.setOnImageAvailableListener(reader -> saveSample(reader, metrics), new Handler(Looper.getMainLooper()));
-
-        // Allow time to return to the game. Capture then continues until the
-        // user stops screen sharing from Android's system indicator.
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             if (projection == null || imageReader == null) return;
             try {
@@ -107,6 +100,25 @@ public class ScreenCaptureService extends Service {
             }
         }, 5000L);
         return START_NOT_STICKY;
+    }
+
+    private void publishMapCandidates(Bitmap frame) {
+        Bitmap small = Bitmap.createScaledBitmap(frame,
+                Math.max(1, frame.getWidth() / 2), Math.max(1, frame.getHeight() / 2), true);
+        try {
+            int width = small.getWidth(), height = small.getHeight();
+            int[] pixels = new int[width * height];
+            small.getPixels(pixels, 0, width, 0, 0, width, height);
+            List<GemMapMarkerDetector.Candidate> candidates =
+                    GemMapMarkerDetector.detect(pixels, width, height, 40);
+            Intent event = new Intent("com.gemscout.MAP_CANDIDATES");
+            event.setPackage(getPackageName());
+            event.putExtra("candidate_count", candidates.size());
+            if (!candidates.isEmpty()) event.putExtra("best_confidence", candidates.get(0).confidence);
+            sendBroadcast(event);
+        } finally {
+            if (small != frame) small.recycle();
+        }
     }
 
     private void saveSample(ImageReader reader, DisplayMetrics metrics) {
@@ -138,6 +150,7 @@ public class ScreenCaptureService extends Service {
             }
             lastSavedAt = now;
             framesSaved++;
+            publishMapCandidates(frame);
             if (!analyzing && recognizer != null) {
                 analyzing = true;
                 Bitmap ocrBitmap = frame.copy(Bitmap.Config.ARGB_8888, false);
@@ -163,10 +176,6 @@ public class ScreenCaptureService extends Service {
                             ocrBitmap.recycle();
                         });
             }
-            Intent event = new Intent("com.gemscout.CAPTURE_SAVED");
-            event.setPackage(getPackageName());
-            event.putExtra("frames_saved", framesSaved);
-            sendBroadcast(event);
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             nm.notify(7, buildNotification("مراقبة محلية نشطة — عينات محفوظة: " + framesSaved));
         } catch (Exception error) {
@@ -183,16 +192,13 @@ public class ScreenCaptureService extends Service {
                 .setContentTitle("GemScout — التقاط مستمر")
                 .setContentText(message)
                 .setSmallIcon(android.R.drawable.ic_menu_camera)
-                .setOngoing(true)
-                .build();
+                .setOngoing(true).build();
     }
-
     private void startForegroundCompat(Notification notification) {
         if (Build.VERSION.SDK_INT >= 29)
             startForeground(7, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
         else startForeground(7, notification);
     }
-
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Screen capture",
@@ -200,19 +206,20 @@ public class ScreenCaptureService extends Service {
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
         }
     }
-
     private void stopCapture() {
         releaseCapture();
         stopForeground(true);
         stopSelf();
     }
-
     private void releaseCapture() {
         if (virtualDisplay != null) { virtualDisplay.release(); virtualDisplay = null; }
         if (imageReader != null) { imageReader.setOnImageAvailableListener(null, null); imageReader.close(); imageReader = null; }
         if (projection != null) { MediaProjection p = projection; projection = null; p.stop(); }
     }
-
-    @Override public void onDestroy() { releaseCapture(); if (recognizer != null) { recognizer.close(); recognizer = null; } super.onDestroy(); }
+    @Override public void onDestroy() {
+        releaseCapture();
+        if (recognizer != null) { recognizer.close(); recognizer = null; }
+        super.onDestroy();
+    }
     @Override public IBinder onBind(Intent intent) { return null; }
 }

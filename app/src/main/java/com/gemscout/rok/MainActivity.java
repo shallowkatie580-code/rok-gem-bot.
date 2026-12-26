@@ -9,8 +9,10 @@ import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.google.mlkit.vision.common.InputImage;
@@ -21,6 +23,7 @@ import java.io.File;
 public class MainActivity extends Activity {
     private static final int REQUEST_CAPTURE = 41;
     private TextView status;
+    private TextView mapStatus;
     private boolean receiverRegistered;
     private final BroadcastReceiver liveResults = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -28,6 +31,13 @@ public class MainActivity extends Activity {
                 String raw = intent.getStringExtra("ocr_text");
                 GemMineOcrAnalyzer.Observation observation = GemMineOcrAnalyzer.parse(raw);
                 status.setText(observation.toDisplayText(raw));
+            } else if ("com.gemscout.MAP_CANDIDATES".equals(intent.getAction())) {
+                int count = intent.getIntExtra("candidate_count", 0);
+                float confidence = intent.getFloatExtra("best_confidence", 0f);
+                mapStatus.setText("تحليل بصري تجريبي: " + count
+                        + " نقاط حمراء مرشحة" + (count > 0
+                        ? " — أعلى ثقة " + Math.round(confidence * 100f) + "%"
+                        : "") + ". مازال خاص تأكيدها بقراءة نافذة المنجم.");
             }
         }
     };
@@ -36,9 +46,15 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(28, 36, 28, 28);
+        root.setPadding(28, 24, 28, 28);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setBackgroundColor(0xFFF5F7FA);
+
+        ImageView emblem = new ImageView(this);
+        emblem.setImageResource(R.drawable.ic_gemscout_suntzu);
+        LinearLayout.LayoutParams emblemParams = new LinearLayout.LayoutParams(112, 112);
+        emblemParams.bottomMargin = 8;
+        root.addView(emblem, emblemParams);
 
         TextView title = new TextView(this);
         title.setText("GemScout");
@@ -56,11 +72,18 @@ public class MainActivity extends Activity {
         root.addView(subtitle);
 
         status = new TextView(this);
-        status.setText("الحالة: التحليل التلقائي المحلي كيتفعل أثناء جلسة مشاركة الشاشة. افتح اللعبة ووافق على مشاركة الشاشة.");
+        status.setText("الحالة: التحليل المحلي كيتفعل أثناء جلسة مشاركة الشاشة. افتح اللعبة ووافق على مشاركة الشاشة.");
         status.setTextSize(16);
         status.setTextColor(0xFF263238);
-        status.setPadding(0, 18, 0, 24);
+        status.setPadding(0, 18, 0, 12);
         root.addView(status);
+
+        mapStatus = new TextView(this);
+        mapStatus.setText("كاشف الخريطة التجريبي: في انتظار صورة اللعبة.");
+        mapStatus.setTextSize(14);
+        mapStatus.setTextColor(0xFF7C4A03);
+        mapStatus.setPadding(0, 4, 0, 18);
+        root.addView(mapStatus);
 
         Button capture = new Button(this);
         capture.setText("بدء المراقبة التلقائية بموافقة Android");
@@ -78,7 +101,7 @@ public class MainActivity extends Activity {
         root.addView(analyze);
 
         TextView footer = new TextView(this);
-        footer.setText("\nالمراقبة والتحليل محليان على الهاتف. لا تُرفع الصور إلى خادم. خاص موافقة Android فكل جلسة، وتقدر توقفها من إشعار النظام. هاد النسخة ما زالت ما كتقلبش تلقائياً فالخريطة وما كتحركش المسيرات.");
+        footer.setText("\nأيقونة سون تزو خاصة بـGemScout. التحليل محلي. كاشف النقاط الحمراء تجريبي وقد يعطي مرشحات خاطئة؛ لا يتم إرسال أي مسيرة تلقائياً في هذه النسخة. موافقة Android مطلوبة لكل جلسة التقاط.");
         footer.setTextSize(13);
         footer.setTextColor(0xFF64748B);
         root.addView(footer);
@@ -88,7 +111,9 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (!receiverRegistered) {
-            IntentFilter filter = new IntentFilter("com.gemscout.OCR_RESULT");
+            IntentFilter filter = new IntentFilter();
+            filter.addAction("com.gemscout.OCR_RESULT");
+            filter.addAction("com.gemscout.MAP_CANDIDATES");
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(liveResults, filter, Context.RECEIVER_NOT_EXPORTED);
             else registerReceiver(liveResults, filter);
             receiverRegistered = true;
@@ -127,13 +152,13 @@ public class MainActivity extends Activity {
         service.putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
         else startService(service);
-        status.setText("تمت الموافقة. رجع للعبة خلال 5 ثوانٍ. GemScout غادي ياخذ عينات كل 3 ثوانٍ ويحلل النص محلياً حتى توقف مشاركة الشاشة من إشعار Android.");
+        status.setText("تمت الموافقة. رجع للعبة خلال 5 ثوانٍ. GemScout كيلتقط عينات كل 3 ثوانٍ ويحلل النصوص والمرشحات الحمراء محلياً.");
     }
 
     private void analyzeLastCapture() {
         File capture = new File(getFilesDir(), "latest_capture.jpg");
         if (!capture.exists()) {
-            status.setText("ما كايناش صورة محفوظة. افتح نافذة المنجم واضغط أولاً على التقاط صورة الشاشة.");
+            status.setText("ما كايناش صورة محفوظة. وافق على مشاركة الشاشة أولاً.");
             return;
         }
         status.setText("كنقرا النصوص من الصورة محلياً...");
