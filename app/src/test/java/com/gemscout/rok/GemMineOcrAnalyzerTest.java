@@ -34,4 +34,13 @@ public class GemMineOcrAnalyzerTest {
     @Test public void rejectsUnrelatedText() {
         assertFalse(GemMineOcrAnalyzer.parse("City Hall Upgrade").isGemDeposit);
     }
+    @Test public void formatsAnalysisAsReadableMultipleLines() {
+        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse(
+                "Level 2 Gem Deposit\\nReserves 20\\nGatherer None");
+        String display = o.toDisplayText("sample");
+        assertTrue(display.contains("\\nالمستوى: 2"));
+        assertTrue(display.contains("\\nالحالة:"));
+        assertFalse(display.contains("\\\\n"));
+    }
+
 }
