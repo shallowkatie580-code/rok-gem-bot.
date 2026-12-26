@@ -169,7 +169,6 @@ public class ScreenCaptureService extends Service {
         } finally {
             if (frame != null) frame.recycle();
             if (padded != null) padded.recycle();
-            if (frame != null) frame.recycle();
             if (image != null) image.close();
         }
     }
