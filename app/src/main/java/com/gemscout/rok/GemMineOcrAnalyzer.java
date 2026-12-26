@@ -10,7 +10,7 @@ public final class GemMineOcrAnalyzer {
     private static final Pattern LEVEL_AFTER = Pattern.compile("([1-4])\\s*(?:level|lvl)", Pattern.CASE_INSENSITIVE);
     private static final Pattern AR_LEVEL = Pattern.compile("(?:المستوى|مستوى)\\s*[:：#-]?\\s*([1-4])");
     private static final Pattern RESERVES = Pattern.compile("(?:reserves?|remaining|available|gems?\\s*(?:left|remaining))\\s*[:：=-]?\\s*([0-9oIl, .]+)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern AR_RESERVES = Pattern.compile("(?:الاحتياطي|المخزون|المتبقي|الجواهر المتبقية)\\s*[:：=-]?\\s*([0-9٠-٩,، .]+)");
+    private static final Pattern AR_RESERVES = Pattern.compile("(?:الاحتياطي|المخزون|المتبقي|الجواهر المتبقية)\\s*[:：=-]?\\s*([0-9٠-٩,،٬ .]+)");
     private static final Pattern NUMBER = Pattern.compile("[0-9]+");
     private static final Pattern GATHERER = Pattern.compile("(?:gatherer|gathering|collector|الجامع|المجمع)\\s*[:：=-]?\\s*([^\\r\\n]+)", Pattern.CASE_INSENSITIVE);
 
