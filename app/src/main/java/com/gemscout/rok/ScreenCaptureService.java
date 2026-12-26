@@ -123,6 +123,8 @@ public class ScreenCaptureService extends Service {
                 scores[i] = candidates.get(i).confidence;
             }
             event.putExtra("candidate_centers", centers);
+            event.putExtra("frame_width", frame.getWidth());
+            event.putExtra("frame_height", frame.getHeight());
             event.putExtra("candidate_scores", scores);
             if (!candidates.isEmpty()) event.putExtra("best_confidence", candidates.get(0).confidence);
             sendBroadcast(event);
