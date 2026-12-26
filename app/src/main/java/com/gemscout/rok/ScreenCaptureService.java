@@ -114,6 +114,16 @@ public class ScreenCaptureService extends Service {
             Intent event = new Intent("com.gemscout.MAP_CANDIDATES");
             event.setPackage(getPackageName());
             event.putExtra("candidate_count", candidates.size());
+            int n = Math.min(5, candidates.size());
+            int[] centers = new int[n * 2];
+            float[] scores = new float[n];
+            for (int i = 0; i < n; i++) {
+                centers[i * 2] = candidates.get(i).centerX * 2;
+                centers[i * 2 + 1] = candidates.get(i).centerY * 2;
+                scores[i] = candidates.get(i).confidence;
+            }
+            event.putExtra("candidate_centers", centers);
+            event.putExtra("candidate_scores", scores);
             if (!candidates.isEmpty()) event.putExtra("best_confidence", candidates.get(0).confidence);
             sendBroadcast(event);
         } finally {
