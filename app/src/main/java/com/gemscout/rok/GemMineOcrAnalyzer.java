@@ -29,7 +29,7 @@ public final class GemMineOcrAnalyzer {
 
     private static int readNumber(String value) {
         if (value == null) return -1;
-        String cleaned = value.replace(",", "").replace("،", "").replace(" ", "").replace(".", "");
+        String cleaned = value.replace(",", "").replace("،", "").replace("٬", "").replace(" ", "").replace(".", "");
         cleaned = cleaned.replace('I','1').replace('l','1');
         Matcher m = NUMBER.matcher(cleaned);
         return m.find() ? Integer.parseInt(m.group()) : -1;
