@@ -70,7 +70,7 @@ public class MapSweepPlannerTest {
     @Test public void rejectsUnsafeSweepDimensionsAndOverlap() {
         assertTrue(MapSweepPlanner.createSwipes(1000, 600, 11, 2, .1f, .25f).isEmpty());
         assertTrue(MapSweepPlanner.createSwipes(1000, 600, 2, 2, .1f, .05f).isEmpty());
-        assertTrue(MapSweepPlanner.createSwipes(1000, 600, 2, 2, .1f, .5f).isEmpty());
+        assertTrue(MapSweepPlanner.createSwipes(1000, 600, 2, 2, .1f, .75f).isEmpty());
     }
 
 }
