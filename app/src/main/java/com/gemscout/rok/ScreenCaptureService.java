@@ -45,6 +45,7 @@ public class ScreenCaptureService extends Service {
     private int framesSaved;
     private boolean analyzing;
     private TextRecognizer recognizer;
+    private int[] previousMapLuma;
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
@@ -133,6 +134,47 @@ public class ScreenCaptureService extends Service {
         }
     }
 
+
+    /**
+     * Compares a central map-only sample grid with the preceding frame.
+     * UI edges are excluded to reduce false motion from buttons/notifications.
+     * This is evidence of visual change, not proof of world-map camera movement.
+     */
+    private void publishMapMotion(Bitmap frame) {
+        final int cols = 20, rows = 12;
+        int[] current = new int[cols * rows];
+        for (int gy = 0; gy < rows; gy++) {
+            int y = Math.min(frame.getHeight() - 1,
+                    Math.max(0, Math.round(frame.getHeight() * (0.20f + 0.60f * (gy + 0.5f) / rows))));
+            for (int gx = 0; gx < cols; gx++) {
+                int x = Math.min(frame.getWidth() - 1,
+                        Math.max(0, Math.round(frame.getWidth() * (0.12f + 0.76f * (gx + 0.5f) / cols))));
+                int color = frame.getPixel(x, y);
+                int r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
+                current[gy * cols + gx] = (r * 299 + g * 587 + b * 114) / 1000;
+            }
+        }
+        if (previousMapLuma != null) {
+            int changed = 0, totalDiff = 0;
+            for (int i = 0; i < current.length; i++) {
+                int diff = Math.abs(current[i] - previousMapLuma[i]);
+                totalDiff += diff;
+                if (diff >= 22) changed++;
+            }
+            float changedRatio = changed / (float) current.length;
+            float meanDiff = totalDiff / (float) current.length;
+            boolean moved = changedRatio >= 0.18f && meanDiff >= 10f;
+            Intent event = new Intent("com.gemscout.MAP_MOTION");
+            event.setPackage(getPackageName());
+            event.putExtra("motion_detected", moved);
+            event.putExtra("changed_ratio", changedRatio);
+            event.putExtra("mean_difference", meanDiff);
+            event.putExtra("capture_elapsed_ms", SystemClock.elapsedRealtime());
+            sendBroadcast(event);
+        }
+        previousMapLuma = current;
+    }
+
     private void saveSample(ImageReader reader, DisplayMetrics metrics) {
         long now = SystemClock.elapsedRealtime();
         if (now - lastSavedAt < SAMPLE_INTERVAL_MS) {
@@ -162,6 +204,7 @@ public class ScreenCaptureService extends Service {
             }
             lastSavedAt = now;
             framesSaved++;
+            publishMapMotion(frame);
             publishMapCandidates(frame);
             if (!analyzing && recognizer != null) {
                 analyzing = true;
@@ -228,6 +271,7 @@ public class ScreenCaptureService extends Service {
         if (virtualDisplay != null) { virtualDisplay.release(); virtualDisplay = null; }
         if (imageReader != null) { imageReader.setOnImageAvailableListener(null, null); imageReader.close(); imageReader = null; }
         if (projection != null) { MediaProjection p = projection; projection = null; p.stop(); }
+        previousMapLuma = null;
     }
     @Override public void onDestroy() {
         releaseCapture();
