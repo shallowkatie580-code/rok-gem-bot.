@@ -19,34 +19,33 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.ByteBuffer;
 
+/**
+ * User-consented, foreground screen sampler. Android's MediaProjection
+ * indicator remains visible and the OS can revoke the session at any time.
+ * Frames are sampled locally; no network upload and no game input is sent.
+ */
 public class ScreenCaptureService extends Service {
     public static final String EXTRA_RESULT_CODE = "result_code";
     public static final String EXTRA_RESULT_DATA = "result_data";
     private static final String CHANNEL_ID = "gemscout_capture";
+    private static final long SAMPLE_INTERVAL_MS = 3000L;
     private MediaProjection projection;
     private VirtualDisplay virtualDisplay;
     private ImageReader imageReader;
+    private long lastSavedAt;
+    private int framesSaved;
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (projection != null) return START_NOT_STICKY;
         createNotificationChannel();
-        Notification notification = new Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle("GemScout")
-                .setContentText("يلتقط صورة واحدة للشاشة بعد موافقتك")
-                .setSmallIcon(android.R.drawable.ic_menu_camera)
-                .setOngoing(true)
-                .build();
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(7, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
-        } else {
-            startForeground(7, notification);
-        }
-
+        startForegroundCompat(buildNotification("في انتظار أول صورة من اللعبة"));
         if (intent == null || !intent.hasExtra(EXTRA_RESULT_DATA)) {
             stopSelf();
             return START_NOT_STICKY;
@@ -60,8 +59,12 @@ public class ScreenCaptureService extends Service {
             return START_NOT_STICKY;
         }
         projection.registerCallback(new MediaProjection.Callback() {
-            @Override public void onStop() { releaseCapture(); stopSelf(); }
-        }, null);
+            @Override public void onStop() {
+                releaseCapture();
+                stopForeground(true);
+                stopSelf();
+            }
+        }, new Handler(Looper.getMainLooper()));
 
         DisplayMetrics metrics = new DisplayMetrics();
         WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
@@ -73,44 +76,84 @@ public class ScreenCaptureService extends Service {
         } else {
             wm.getDefaultDisplay().getRealMetrics(metrics);
         }
-        imageReader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels, PixelFormat.RGBA_8888, 2);
-        imageReader.setOnImageAvailableListener(reader -> {
-            Image image = null;
-            try {
-                image = reader.acquireLatestImage();
-                if (image == null) return;
-                Image.Plane plane = image.getPlanes()[0];
-                ByteBuffer buffer = plane.getBuffer();
-                int pixelStride = plane.getPixelStride();
-                int rowStride = plane.getRowStride();
-                int rowPadding = rowStride - pixelStride * metrics.widthPixels;
-                Bitmap padded = Bitmap.createBitmap(metrics.widthPixels + rowPadding / pixelStride,
-                        metrics.heightPixels, Bitmap.Config.ARGB_8888);
-                padded.copyPixelsFromBuffer(buffer);
-                Bitmap frame = Bitmap.createBitmap(padded, 0, 0, metrics.widthPixels, metrics.heightPixels);
-                File output = new File(getFilesDir(), "latest_capture.jpg");
-                try (FileOutputStream stream = new FileOutputStream(output)) {
-                    frame.compress(Bitmap.CompressFormat.JPEG, 88, stream);
-                }
-                frame.recycle();
-                padded.recycle();
-                sendBroadcast(new Intent("com.gemscout.CAPTURE_SAVED"));
-                stopCapture();
-            } catch (Exception e) {
-                android.util.Log.e("GemScout", "Screen capture failed", e);
-                stopCapture();
-            } finally {
-                if (image != null) image.close();
-            }
-        }, null);
-        // Give the user time to switch back to the game after approving screen capture.
+        imageReader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels,
+                PixelFormat.RGBA_8888, 3);
+        imageReader.setOnImageAvailableListener(reader -> saveSample(reader, metrics), new Handler(Looper.getMainLooper()));
+
+        // Allow time to return to the game. Capture then continues until the
+        // user stops screen sharing from Android's system indicator.
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             if (projection == null || imageReader == null) return;
-            virtualDisplay = projection.createVirtualDisplay("GemScoutCapture", metrics.widthPixels,
-                    metrics.heightPixels, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                    imageReader.getSurface(), null, null);
-        }, 7000L);
+            try {
+                virtualDisplay = projection.createVirtualDisplay("GemScoutLive",
+                        metrics.widthPixels, metrics.heightPixels, metrics.densityDpi,
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                        imageReader.getSurface(), null, null);
+            } catch (RuntimeException error) {
+                android.util.Log.e("GemScout", "Unable to start projection", error);
+                stopCapture();
+            }
+        }, 5000L);
         return START_NOT_STICKY;
+    }
+
+    private void saveSample(ImageReader reader, DisplayMetrics metrics) {
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastSavedAt < SAMPLE_INTERVAL_MS) {
+            Image discard = null;
+            try { discard = reader.acquireLatestImage(); }
+            finally { if (discard != null) discard.close(); }
+            return;
+        }
+        Image image = null;
+        Bitmap padded = null;
+        Bitmap frame = null;
+        try {
+            image = reader.acquireLatestImage();
+            if (image == null) return;
+            Image.Plane plane = image.getPlanes()[0];
+            ByteBuffer buffer = plane.getBuffer();
+            int pixelStride = plane.getPixelStride();
+            int rowStride = plane.getRowStride();
+            int rowPadding = rowStride - pixelStride * metrics.widthPixels;
+            padded = Bitmap.createBitmap(metrics.widthPixels + rowPadding / pixelStride,
+                    metrics.heightPixels, Bitmap.Config.ARGB_8888);
+            padded.copyPixelsFromBuffer(buffer);
+            frame = Bitmap.createBitmap(padded, 0, 0, metrics.widthPixels, metrics.heightPixels);
+            File output = new File(getFilesDir(), "latest_capture.jpg");
+            try (FileOutputStream stream = new FileOutputStream(output)) {
+                frame.compress(Bitmap.CompressFormat.JPEG, 82, stream);
+            }
+            lastSavedAt = now;
+            framesSaved++;
+            Intent event = new Intent("com.gemscout.CAPTURE_SAVED");
+            event.setPackage(getPackageName());
+            event.putExtra("frames_saved", framesSaved);
+            sendBroadcast(event);
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            nm.notify(7, buildNotification("مراقبة محلية نشطة — عينات محفوظة: " + framesSaved));
+        } catch (Exception error) {
+            android.util.Log.e("GemScout", "Frame sampling failed", error);
+        } finally {
+            if (frame != null) frame.recycle();
+            if (padded != null) padded.recycle();
+            if (image != null) image.close();
+        }
+    }
+
+    private Notification buildNotification(String message) {
+        return new Notification.Builder(this, CHANNEL_ID)
+                .setContentTitle("GemScout — التقاط مستمر")
+                .setContentText(message)
+                .setSmallIcon(android.R.drawable.ic_menu_camera)
+                .setOngoing(true)
+                .build();
+    }
+
+    private void startForegroundCompat(Notification notification) {
+        if (Build.VERSION.SDK_INT >= 29)
+            startForeground(7, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+        else startForeground(7, notification);
     }
 
     private void createNotificationChannel() {
@@ -129,8 +172,8 @@ public class ScreenCaptureService extends Service {
 
     private void releaseCapture() {
         if (virtualDisplay != null) { virtualDisplay.release(); virtualDisplay = null; }
-        if (imageReader != null) { imageReader.close(); imageReader = null; }
-        if (projection != null) { projection.stop(); projection = null; }
+        if (imageReader != null) { imageReader.setOnImageAvailableListener(null, null); imageReader.close(); imageReader = null; }
+        if (projection != null) { MediaProjection p = projection; projection = null; p.stop(); }
     }
 
     @Override public void onDestroy() { releaseCapture(); super.onDestroy(); }
