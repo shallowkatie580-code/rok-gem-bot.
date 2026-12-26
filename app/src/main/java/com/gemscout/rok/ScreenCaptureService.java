@@ -141,7 +141,7 @@ public class ScreenCaptureService extends Service {
      * animation/noise should not pass merely because many pixels changed.
      */
     private void publishMapMotion(Bitmap frame) {
-        final int cols = 48, rows = 28, maxShift = 5;
+        final int cols = 48, rows = 28, maxShiftX = 20, maxShiftY = 12;
         final float left = 0.10f, top = 0.16f, spanX = 0.80f, spanY = 0.68f;
         int[] current = new int[cols * rows];
         for (int gy = 0; gy < rows; gy++) {
@@ -157,7 +157,7 @@ public class ScreenCaptureService extends Service {
         }
         if (previousMapLuma != null && previousMapLuma.length == current.length) {
             MapMotionEstimator.Result result =
-                    MapMotionEstimator.estimate(previousMapLuma, current, cols, rows, maxShift);
+                    MapMotionEstimator.estimate(previousMapLuma, current, cols, rows, maxShiftX, maxShiftY);
             Intent event = new Intent("com.gemscout.MAP_MOTION");
             event.setPackage(getPackageName());
             event.putExtra("motion_detected", result.translated);
