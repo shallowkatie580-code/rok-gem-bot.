@@ -14,6 +14,8 @@ import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Optional, user-enabled game helper. It only acts inside the official RoK package.
@@ -35,6 +37,15 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     private boolean awaitingCameraMotion;
     private long gestureAcceptedAt;
     private int accumulatedMapDx, accumulatedMapDy;
+    private final List<SweepCandidate> sweepCandidates = new ArrayList<>();
+
+    private static final class SweepCandidate {
+        float x, y, confidence;
+        int sightings;
+        SweepCandidate(float px, float py, float score) {
+            x=px; y=py; confidence=score; sightings=1;
+        }
+    }
     private boolean armed;
     private int state=IDLE;
     private long lastTapAt;
@@ -50,7 +61,11 @@ public class GemScoutAccessibilityService extends AccessibilityService {
                 if ("com.gemscout.MAP_CANDIDATES".equals(intent.getAction())) {
                     frameWidth = intent.getIntExtra("frame_width", frameWidth);
                     frameHeight = intent.getIntExtra("frame_height", frameHeight);
-                    tryCandidate(intent);
+                    if (sweepActive) {
+                        if (!awaitingCameraMotion) collectSweepCandidates(intent);
+                    } else {
+                        tryCandidate(intent);
+                    }
                 } else if ("com.gemscout.OCR_RESULT".equals(intent.getAction())) {
                     confirmMine(intent.getStringExtra("ocr_text"), intent.getLongExtra("capture_elapsed_ms", 0L));
                 } else if ("com.gemscout.MAP_MOTION".equals(intent.getAction())) {
@@ -118,6 +133,41 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     }
 
 
+    /**
+     * Stores red-region proposals in a shared relative map frame. These are
+     * deliberately labelled proposals, not confirmed gem mines.
+     */
+    private void collectSweepCandidates(Intent intent) {
+        int[] centers = intent.getIntArrayExtra("candidate_centers");
+        float[] scores = intent.getFloatArrayExtra("candidate_scores");
+        int fw = intent.getIntExtra("frame_width", 0);
+        int fh = intent.getIntExtra("frame_height", 0);
+        if (centers == null || scores == null || fw <= 0 || fh <= 0) return;
+        int count = Math.min(scores.length, centers.length / 2);
+        for (int i = 0; i < count; i++) {
+            if (scores[i] < 0.72f) continue;
+            int px = centers[i * 2], py = centers[i * 2 + 1];
+            if (px < fw * 0.15f || px > fw * 0.85f
+                    || py < fh * 0.18f || py > fh * 0.82f) continue;
+            float gx = ((px / (float) fw) - 0.10f) / 0.80f * 48f - accumulatedMapDx;
+            float gy = ((py / (float) fh) - 0.16f) / 0.68f * 28f - accumulatedMapDy;
+            SweepCandidate match = null;
+            for (SweepCandidate existing : sweepCandidates) {
+                float ddx = existing.x - gx, ddy = existing.y - gy;
+                if (ddx * ddx + ddy * ddy <= 2.25f) { match = existing; break; }
+            }
+            if (match == null) {
+                if (sweepCandidates.size() < 250)
+                    sweepCandidates.add(new SweepCandidate(gx, gy, scores[i]));
+            } else {
+                match.x = (match.x * match.sightings + gx) / (match.sightings + 1);
+                match.y = (match.y * match.sightings + gy) / (match.sightings + 1);
+                match.confidence = Math.max(match.confidence, scores[i]);
+                match.sightings++;
+            }
+        }
+    }
+
     private void startMapSweep() {
         if (sweepActive) return;
         if (!gameIsForeground()) {
@@ -141,6 +191,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         sweepIndex = 0;
         accumulatedMapDx = 0;
         accumulatedMapDy = 0;
+        sweepCandidates.clear();
         sweepActive = true;
         publishSweepStatus("بدأ مسح الخريطة: 1 من " + sweepGestures.size()
                 + " سحبات. تأكد أن نافذة الخريطة مفتوحة.");
@@ -155,8 +206,9 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         }
         if (sweepIndex >= sweepGestures.size()) {
             sweepActive = false;
-            publishSweepStatus("اكتملت " + sweepGestures.size()
-                    + " سحبات مع تغير بصري مرصود بعد كل واحدة. ما زال يلزم اختبارها داخل اللعبة لتأكيد أنها حركة كاميرا الخريطة فعلاً.");
+            publishSweepStatus("اكتمل مسار " + sweepGestures.size()
+                    + " سحبات؛ تأكد اتجاه حركة الكاميرا بعد كل سحبة، وجُمعت "
+                    + sweepCandidates.size() + " نقاط حمراء مرشحة بإحداثيات نسبية. هاد النقاط ماشي مناجم مؤكدة.");
             return;
         }
         MapSweepPlanner.Swipe swipe = sweepGestures.get(sweepIndex);
