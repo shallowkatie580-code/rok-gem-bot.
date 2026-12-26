@@ -179,7 +179,7 @@ public class ScreenCaptureService extends Service {
                             detected.setPackage(getPackageName());
                             detected.putExtra("ocr_text", result.getText());
                             detected.putExtra("gem_level", found.level);
-                            detected.putExtra("gem_reserves", found.reserves);
+                            detected.putExtra("gem_reserves", found.reserves);\n                            detected.putExtra("capture_elapsed_ms", now);
                             sendBroadcast(detected);
                         })
                         .addOnFailureListener(error -> android.util.Log.e("GemScout", "OCR failed", error))
