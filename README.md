@@ -28,3 +28,7 @@ A real completion requires representative in-game map samples across zoom levels
 ## Build
 Android Gradle Plugin 8.7.3, Gradle 8.9, JDK 17, Android SDK 35.
 Run `gradle testDebugUnitTest assembleDebug` in an Android SDK environment.
+
+
+## Explicit interaction arming
+Accessibility interaction is disarmed by default, including after service restart. Enabling Android Accessibility alone does not permit taps. The user must separately press the in-app experimental arming button; the app's Stop action disarms it again. This is a safety guard, not proof that the experimental detector is accurate or that automated gathering is ready.
