@@ -23,6 +23,8 @@ import java.util.Locale;
 public class GemScoutAccessibilityService extends AccessibilityService {
     private static final String GAME_PACKAGE = "com.lilithgame.roc.gp";
     private static final int IDLE=0, WAIT_POPUP=1, WAIT_MARCH=2;
+    private static final String ACTION_ARM = "com.gemscout.ARM_AUTOMATION";
+    private boolean armed;
     private int state=IDLE;
     private long lastTapAt;
     private int lastX=-1, lastY=-1;
@@ -38,7 +40,11 @@ public class GemScoutAccessibilityService extends AccessibilityService {
                     tryCandidate(intent);
                 } else if ("com.gemscout.OCR_RESULT".equals(intent.getAction())) {
                     confirmMine(intent.getStringExtra("ocr_text"), intent.getLongExtra("capture_elapsed_ms", 0L));
+                } else if (ACTION_ARM.equals(intent.getAction())) {
+                    armed=true;
+                    state=IDLE;
                 } else if ("com.gemscout.STOP_AUTOMATION".equals(intent.getAction())) {
+                    armed=false;
                     state=IDLE;
                 }
             }
@@ -47,6 +53,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         filter.addAction("com.gemscout.MAP_CANDIDATES");
         filter.addAction("com.gemscout.OCR_RESULT");
         filter.addAction("com.gemscout.STOP_AUTOMATION");
+        filter.addAction(ACTION_ARM);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(receiver, filter);
     }
@@ -59,7 +66,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     }
 
     private void tryCandidate(Intent intent) {
-        if(state!=IDLE || !gameIsForeground()) return;
+        if(!armed || state!=IDLE || !gameIsForeground()) return;
         int[] centers=intent.getIntArrayExtra("candidate_centers");
         float[] scores=intent.getFloatArrayExtra("candidate_scores");
         int fw=intent.getIntExtra("frame_width",0), fh=intent.getIntExtra("frame_height",0);
@@ -136,7 +143,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         return false;
     }
 
-    @Override public void onInterrupt() { state=IDLE; }
+    @Override public void onInterrupt() { state=IDLE; armed=false; }
     @Override public void onDestroy() {
         if(receiver!=null) { try { unregisterReceiver(receiver); } catch(Exception ignored) {} }
         handler.removeCallbacksAndMessages(null);
