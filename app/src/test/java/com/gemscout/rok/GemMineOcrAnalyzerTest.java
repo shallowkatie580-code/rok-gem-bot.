@@ -23,6 +23,16 @@ public class GemMineOcrAnalyzerTest {
     @Test public void rejectsUnrelatedText() {
         assertFalse(GemMineOcrAnalyzer.parse("City Hall Upgrade").isGemDeposit);
     }
+
+    @Test public void rejectsNonGemResourceDepositEvenWhenLevelAndReservesArePresent() {
+        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse("Level 2 Food Deposit\\nReserves 500\\nGatherer: None");
+        assertFalse(o.isGemDeposit);
+    }
+    @Test public void rejectsGemMentionWithoutDepositLabel() {
+        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse("Gem bonus\\nLevel 2\\nReserves 20");
+        assertFalse(o.isGemDeposit);
+    }
+
     @Test public void includesRawOcrWhenRecognitionFails() {
         String s = GemMineOcrAnalyzer.parse("unknown screen").toDisplayText("unknown screen");
         assertTrue(s.contains("unknown screen"));
