@@ -6,7 +6,6 @@ import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -59,11 +58,6 @@ public class MainActivity extends Activity {
         analyze.setText("تحليل آخر صورة والتعرف على المنجم");
         analyze.setOnClickListener(v -> analyzeLastCapture());
         root.addView(analyze);
-
-        Button settings = new Button(this);
-        settings.setText("إعدادات إمكانية الوصول");
-        settings.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        root.addView(settings);
 
         TextView footer = new TextView(this);
         footer.setText("\nالتحليل محلي على الهاتف. لا تُرسل الصور إلى خادم ولا نطلب كلمة مرور اللعبة.");
