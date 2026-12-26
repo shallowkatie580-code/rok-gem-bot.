@@ -108,7 +108,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 && event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
                 && event.getEventType()!=AccessibilityEvent.TYPE_VIEW_CLICKED) return;
-        if(clickExact(getRootInActiveWindow(),"march")) state=IDLE;
+        if(clickExact(getRootInActiveWindow(),"march") || clickExact(getRootInActiveWindow(),"انطلاق") || clickExact(getRootInActiveWindow(),"مسير")) state=IDLE;
     }
 
     private boolean clickExact(AccessibilityNodeInfo node,String wanted) {
@@ -117,7 +117,15 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         CharSequence desc=node.getContentDescription();
         boolean match=(text!=null && wanted.equals(text.toString().trim().toLowerCase(Locale.ROOT)))
                 || (desc!=null && wanted.equals(desc.toString().trim().toLowerCase(Locale.ROOT)));
-        if(match && node.isEnabled() && node.isClickable()) return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        if(match) {
+            // Game buttons often expose a non-clickable text child inside a clickable parent.
+            AccessibilityNodeInfo target=node;
+            while(target!=null) {
+                if(target.isEnabled() && target.isClickable())
+                    return target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                target=target.getParent();
+            }
+        }
         for(int i=0;i<node.getChildCount();i++) {
             if(clickExact(node.getChild(i),wanted)) return true;
         }
