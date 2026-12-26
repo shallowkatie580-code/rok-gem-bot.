@@ -279,6 +279,8 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     }
 
     private void publishSweepStatus(String message) {
+        getSharedPreferences("gemscout_state", MODE_PRIVATE).edit()
+                .putString("map_sweep_status", message).apply();
         Intent event = new Intent("com.gemscout.MAP_SWEEP_STATUS");
         event.setPackage(getPackageName());
         event.putExtra("status", message);
