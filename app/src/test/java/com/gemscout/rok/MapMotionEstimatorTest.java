@@ -42,12 +42,12 @@ public class MapMotionEstimatorTest {
         int[] before = texture(1234567);
         int[] after = texture(7654321);
         // Independent textures have no stable global translation.
-        MapMotionEstimator.Result result = MapMotionEstimator.estimate(before, after, W, H, 5);
+        MapMotionEstimator.Result result = MapMotionEstimator.estimate(before, after, W, H, 20, 12);
         assertFalse(result.translated);
     }
 
     @Test public void rejectsInvalidInputs() {
-        assertFalse(MapMotionEstimator.estimate(null, new int[W * H], W, H, 5).translated);
-        assertFalse(MapMotionEstimator.estimate(new int[10], new int[10], W, H, 5).translated);
+        assertFalse(MapMotionEstimator.estimate(null, new int[W * H], W, H, 20, 12).translated);
+        assertFalse(MapMotionEstimator.estimate(new int[10], new int[10], W, H, 20, 12).translated);
     }
 }
