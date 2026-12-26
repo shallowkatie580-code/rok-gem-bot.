@@ -2,6 +2,9 @@ package com.gemscout.rok;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
@@ -18,6 +21,16 @@ import java.io.File;
 public class MainActivity extends Activity {
     private static final int REQUEST_CAPTURE = 41;
     private TextView status;
+    private boolean receiverRegistered;
+    private final BroadcastReceiver liveResults = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if ("com.gemscout.OCR_RESULT".equals(intent.getAction())) {
+                String raw = intent.getStringExtra("ocr_text");
+                GemMineOcrAnalyzer.Observation observation = GemMineOcrAnalyzer.parse(raw);
+                status.setText(observation.toDisplayText(raw));
+            }
+        }
+    };
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -65,6 +78,24 @@ public class MainActivity extends Activity {
         footer.setTextColor(0xFF64748B);
         root.addView(footer);
         setContentView(root);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (!receiverRegistered) {
+            IntentFilter filter = new IntentFilter("com.gemscout.OCR_RESULT");
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(liveResults, filter, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(liveResults, filter);
+            receiverRegistered = true;
+        }
+    }
+
+    @Override protected void onPause() {
+        if (receiverRegistered) {
+            unregisterReceiver(liveResults);
+            receiverRegistered = false;
+        }
+        super.onPause();
     }
 
     private void requestScreenCapture() {
