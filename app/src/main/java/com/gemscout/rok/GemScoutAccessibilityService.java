@@ -34,6 +34,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     private int sweepIndex;
     private boolean awaitingCameraMotion;
     private long gestureAcceptedAt;
+    private int accumulatedMapDx, accumulatedMapDy;
     private boolean armed;
     private int state=IDLE;
     private long lastTapAt;
@@ -138,6 +139,8 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         }
         state = IDLE;
         sweepIndex = 0;
+        accumulatedMapDx = 0;
+        accumulatedMapDy = 0;
         sweepActive = true;
         publishSweepStatus("بدأ مسح الخريطة: 1 من " + sweepGestures.size()
                 + " سحبات. تأكد أن نافذة الخريطة مفتوحة.");
@@ -192,15 +195,28 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         long capturedAt = intent.getLongExtra("capture_elapsed_ms", 0L);
         if (capturedAt < gestureAcceptedAt) return;
         if (!intent.getBooleanExtra("motion_detected", false)) return;
-        awaitingCameraMotion = false;
-        sweepIndex++;
         int dx = intent.getIntExtra("motion_dx_cells", 0);
         int dy = intent.getIntExtra("motion_dy_cells", 0);
+        MapSweepPlanner.Swipe expected = sweepGestures.get(sweepIndex);
+        int expectedDx = Integer.compare(expected.endX, expected.startX);
+        int expectedDy = Integer.compare(expected.endY, expected.startY);
+        boolean directionMatches = expectedDx != 0
+                ? dx * expectedDx > 0
+                : dy * expectedDy > 0;
+        if (!directionMatches) {
+            publishSweepStatus("بان تغيّر فالصورة ولكن اتجاه الانتقال ما مطابقش للسحبة "
+                    + (sweepIndex + 1) + "؛ ما غاديش نحسبها ناجحة حتى يبان الاتجاه الصحيح.");
+            return;
+        }
+        awaitingCameraMotion = false;
+        sweepIndex++;
+        accumulatedMapDx += dx;
+        accumulatedMapDy += dy;
         float improvement = intent.getFloatExtra("match_improvement", 0f);
-        publishSweepStatus("رُصد انتقال متناسق للصورة بعد السحبة " + sweepIndex + " من "
-                + sweepGestures.size() + " (اتجاه العينة: " + dx + "," + dy
-                + "؛ تحسن المطابقة: " + Math.round(improvement * 100f)
-                + "%). هاد تقدير لحركة الكاميرا خاصو تأكيد داخل اللعبة.");
+        publishSweepStatus("تأكد انتقال الصورة بالاتجاه المنتظر بعد السحبة " + sweepIndex
+                + " من " + sweepGestures.size() + " (الإزاحة التراكمية بالعينة: "
+                + accumulatedMapDx + "," + accumulatedMapDy + "؛ تحسن المطابقة: "
+                + Math.round(improvement * 100f) + "%). هاد إحداثيات نسبية للشاشة وليست إحداثيات العالم.");
         handler.postDelayed(() -> performNextSweepGesture(), 1100);
     }
 
