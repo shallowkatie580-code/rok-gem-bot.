@@ -53,13 +53,13 @@ public final class GemMineOcrAnalyzer {
 
         public String toDisplayText(String rawText) {
             if (!isGemDeposit) {
-                return "ما قدرتش نأكد أن الصورة فيها نافذة منجم جواهر. قرب النافذة وخلي Level وReserves باينين.\\n\\nالنص المقروء:\\n"
+                return "ما قدرتش نأكد أن الصورة فيها نافذة منجم جواهر. قرب النافذة وخلي Level وReserves باينين.\n\nالنص المقروء:\n"
                         + (rawText == null || rawText.isEmpty() ? "(لا يوجد نص)" : rawText);
             }
             String state = !gathererKnown ? "حالة الجامع غير واضحة — ما نعتابروش المنجم فارغ"
                     : free ? "فارغ (Gatherer: None)" : "مشغول (" + gatherer + ")";
             return String.format(Locale.ROOT,
-                    "تم التعرف على منجم جواهر\\nالمستوى: %d\\nالجواهر المتبقية: %d\\nالحالة: %s\\nثقة القراءة: %.0f%%\\n\\nملاحظة: هاد المرحلة كتقرأ نافذة المنجم فقط؛ ما كتقلبش تلقائياً فالخريطة وما كترسلش المسيرات.",
+                    "تم التعرف على منجم جواهر\nالمستوى: %d\nالجواهر المتبقية: %d\nالحالة: %s\nثقة القراءة: %.0f%%\n\nملاحظة: هاد المرحلة كتقرأ نافذة المنجم فقط؛ ما كتقلبش تلقائياً فالخريطة وما كترسلش المسيرات.",
                     level, reserves, state, confidence * 100f);
         }
     }
