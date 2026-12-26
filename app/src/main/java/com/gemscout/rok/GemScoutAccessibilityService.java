@@ -24,6 +24,13 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     private static final String GAME_PACKAGE = "com.lilithgame.roc.gp";
     private static final int IDLE=0, WAIT_POPUP=1, WAIT_MARCH=2;
     private static final String ACTION_ARM = "com.gemscout.ARM_AUTOMATION";
+    private static final String ACTION_START_SWEEP = "com.gemscout.START_MAP_SWEEP";
+    private static final String ACTION_STOP_SWEEP = "com.gemscout.STOP_MAP_SWEEP";
+    private boolean sweepActive;
+    private int frameWidth, frameHeight;
+    private java.util.List<MapSweepPlanner.Swipe> sweepGestures =
+            java.util.Collections.emptyList();
+    private int sweepIndex;
     private boolean armed;
     private int state=IDLE;
     private long lastTapAt;
@@ -37,20 +44,29 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         receiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
                 if ("com.gemscout.MAP_CANDIDATES".equals(intent.getAction())) {
+                    frameWidth = intent.getIntExtra("frame_width", frameWidth);
+                    frameHeight = intent.getIntExtra("frame_height", frameHeight);
                     tryCandidate(intent);
                 } else if ("com.gemscout.OCR_RESULT".equals(intent.getAction())) {
                     confirmMine(intent.getStringExtra("ocr_text"), intent.getLongExtra("capture_elapsed_ms", 0L));
+                } else if (ACTION_START_SWEEP.equals(intent.getAction())) {
+                    startMapSweep();
+                } else if (ACTION_STOP_SWEEP.equals(intent.getAction())) {
+                    stopMapSweep("تم إيقاف مسح الخريطة.");
                 } else if (ACTION_ARM.equals(intent.getAction())) {
                     armed=true;
                     state=IDLE;
                 } else if ("com.gemscout.STOP_AUTOMATION".equals(intent.getAction())) {
                     armed=false;
                     state=IDLE;
+                    stopMapSweep("تم إيقاف المسح والتفاعل.");
                 }
             }
         };
         IntentFilter filter = new IntentFilter();
         filter.addAction("com.gemscout.MAP_CANDIDATES");
+        filter.addAction(ACTION_START_SWEEP);
+        filter.addAction(ACTION_STOP_SWEEP);
         filter.addAction("com.gemscout.OCR_RESULT");
         filter.addAction("com.gemscout.STOP_AUTOMATION");
         filter.addAction(ACTION_ARM);
@@ -66,7 +82,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     }
 
     private void tryCandidate(Intent intent) {
-        if(!armed || state!=IDLE || !gameIsForeground()) return;
+        if(!armed || sweepActive || state!=IDLE || !gameIsForeground()) return;
         int[] centers=intent.getIntArrayExtra("candidate_centers");
         float[] scores=intent.getFloatArrayExtra("candidate_scores");
         int fw=intent.getIntExtra("frame_width",0), fh=intent.getIntExtra("frame_height",0);
@@ -94,6 +110,81 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         }
     }
 
+
+    private void startMapSweep() {
+        if (sweepActive) return;
+        if (!gameIsForeground()) {
+            publishSweepStatus("افتح Rise of Kingdoms أولاً، ثم افتح الخريطة واضغط بدء المسح.");
+            return;
+        }
+        if (frameWidth <= 0 || frameHeight <= 0) {
+            publishSweepStatus("في انتظار أول صورة للشاشة؛ ابدأ مراقبة الشاشة ثم أعد المحاولة.");
+            return;
+        }
+        // Conservative 3x3 sweep with 22% viewport overlap; map must already be open.
+        sweepGestures = MapSweepPlanner.createSwipes(
+                frameWidth, frameHeight, 3, 3, 0.12f, 0.22f);
+        if (sweepGestures.isEmpty()) {
+            publishSweepStatus("تعذر إعداد مسار آمن لمسح الخريطة.");
+            return;
+        }
+        state = IDLE;
+        sweepIndex = 0;
+        sweepActive = true;
+        publishSweepStatus("بدأ مسح الخريطة: 1 من " + sweepGestures.size()
+                + " سحبات. تأكد أن نافذة الخريطة مفتوحة.");
+        performNextSweepGesture();
+    }
+
+    private void performNextSweepGesture() {
+        if (!sweepActive) return;
+        if (!gameIsForeground()) {
+            stopMapSweep("توقف المسح لأن اللعبة لم تعد في المقدمة.");
+            return;
+        }
+        if (sweepIndex >= sweepGestures.size()) {
+            sweepActive = false;
+            publishSweepStatus("انتهى مسار المسح (" + sweepGestures.size()
+                    + " سحبات). لم يتم تأكيد المناجم بعد؛ راجع نتائج الكشف.");
+            return;
+        }
+        MapSweepPlanner.Swipe swipe = sweepGestures.get(sweepIndex);
+        Path path = new Path();
+        path.moveTo(swipe.startX, swipe.startY);
+        path.lineTo(swipe.endX, swipe.endY);
+        GestureDescription gesture = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, 550))
+                .build();
+        boolean accepted = dispatchGesture(gesture, new GestureResultCallback() {
+            @Override public void onCompleted(GestureDescription description) {
+                if (!sweepActive) return;
+                sweepIndex++;
+                publishSweepStatus("مسح الخريطة: " + sweepIndex + " من "
+                        + sweepGestures.size() + " سحبات.");
+                handler.postDelayed(() -> performNextSweepGesture(), 950);
+            }
+            @Override public void onCancelled(GestureDescription description) {
+                stopMapSweep("ألغى Android إحدى السحبات؛ تم إيقاف المسح.");
+            }
+        }, handler);
+        if (!accepted) stopMapSweep("رفض Android تنفيذ السحبة؛ تم إيقاف المسح.");
+    }
+
+    private void stopMapSweep(String message) {
+        boolean wasActive = sweepActive;
+        sweepActive = false;
+        sweepGestures = java.util.Collections.emptyList();
+        sweepIndex = 0;
+        if (wasActive) publishSweepStatus(message);
+    }
+
+    private void publishSweepStatus(String message) {
+        Intent event = new Intent("com.gemscout.MAP_SWEEP_STATUS");
+        event.setPackage(getPackageName());
+        event.putExtra("status", message);
+        sendBroadcast(event);
+    }
+
     private void confirmMine(String raw, long capturedAt) {
         long receivedAt = SystemClock.elapsedRealtime();
         // Only trust a frame captured after the tap; reject stale or delayed OCR.
@@ -115,7 +206,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if(state!=WAIT_MARCH || event==null || !gameIsForeground()) return;
+        if(sweepActive || state!=WAIT_MARCH || event==null || !gameIsForeground()) return;
         if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 && event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
                 && event.getEventType()!=AccessibilityEvent.TYPE_VIEW_CLICKED) return;
@@ -143,7 +234,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         return false;
     }
 
-    @Override public void onInterrupt() { state=IDLE; armed=false; }
+    @Override public void onInterrupt() { state=IDLE; armed=false; stopMapSweep("انقطعت خدمة الوصول؛ توقف المسح."); }
     @Override public void onDestroy() {
         if(receiver!=null) { try { unregisterReceiver(receiver); } catch(Exception ignored) {} }
         handler.removeCallbacksAndMessages(null);
