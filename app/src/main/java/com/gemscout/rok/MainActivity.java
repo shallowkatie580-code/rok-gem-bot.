@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
         root.addView(stop);
 
         Button accessibility = new Button(this);
-        accessibility.setText("تفعيل الإرسال التلقائي (إعدادات Android)");
+        accessibility.setText("تفعيل خدمة التفاعل التجريبية (إعدادات Android)");
         accessibility.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         root.addView(accessibility);
 
@@ -114,7 +114,7 @@ public class MainActivity extends Activity {
         root.addView(analyze);
 
         TextView footer = new TextView(this);
-        footer.setText("\nأيقونة سون تزو خاصة بـGemScout. التحليل محلي. كاشف النقاط الحمراء تجريبي وقد يعطي مرشحات خاطئة؛ لا يتم إرسال أي مسيرة تلقائياً في هذه النسخة. موافقة Android مطلوبة لكل جلسة التقاط.");
+        footer.setText("\nأيقونة سون تزو خاصة بـGemScout. التحليل محلي. التفاعل التلقائي تجريبي وغير مختبر داخل اللعبة: كاشف النقاط الحمراء قد يختار هدفاً خاطئاً، لذلك لا تعتبره جاهزاً لجمع الجواهر. موافقة Android مطلوبة لكل جلسة التقاط وتفعيل خدمة الوصول يدوياً.");
         footer.setTextSize(13);
         footer.setTextColor(0xFF64748B);
         root.addView(footer);
