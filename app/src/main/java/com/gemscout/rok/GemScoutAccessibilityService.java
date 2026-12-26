@@ -32,6 +32,8 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     private java.util.List<MapSweepPlanner.Swipe> sweepGestures =
             java.util.Collections.emptyList();
     private int sweepIndex;
+    private boolean awaitingCameraMotion;
+    private long gestureAcceptedAt;
     private boolean armed;
     private int state=IDLE;
     private long lastTapAt;
@@ -50,6 +52,8 @@ public class GemScoutAccessibilityService extends AccessibilityService {
                     tryCandidate(intent);
                 } else if ("com.gemscout.OCR_RESULT".equals(intent.getAction())) {
                     confirmMine(intent.getStringExtra("ocr_text"), intent.getLongExtra("capture_elapsed_ms", 0L));
+                } else if ("com.gemscout.MAP_MOTION".equals(intent.getAction())) {
+                    confirmCameraMotion(intent);
                 } else if (ACTION_START_SWEEP.equals(intent.getAction())) {
                     startMapSweep();
                 } else if (ACTION_STOP_SWEEP.equals(intent.getAction())) {
@@ -66,6 +70,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         };
         IntentFilter filter = new IntentFilter();
         filter.addAction("com.gemscout.MAP_CANDIDATES");
+        filter.addAction("com.gemscout.MAP_MOTION");
         filter.addAction(ACTION_START_SWEEP);
         filter.addAction(ACTION_STOP_SWEEP);
         filter.addAction("com.gemscout.OCR_RESULT");
@@ -147,8 +152,8 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         }
         if (sweepIndex >= sweepGestures.size()) {
             sweepActive = false;
-            publishSweepStatus("انتهى مسار المسح (" + sweepGestures.size()
-                    + " سحبات). لم يتم تأكيد المناجم بعد؛ راجع نتائج الكشف.");
+            publishSweepStatus("اكتملت " + sweepGestures.size()
+                    + " سحبات مع تغير بصري مرصود بعد كل واحدة. ما زال يلزم اختبارها داخل اللعبة لتأكيد أنها حركة كاميرا الخريطة فعلاً.");
             return;
         }
         MapSweepPlanner.Swipe swipe = sweepGestures.get(sweepIndex);
@@ -161,10 +166,18 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         boolean accepted = dispatchGesture(gesture, new GestureResultCallback() {
             @Override public void onCompleted(GestureDescription description) {
                 if (!sweepActive) return;
-                sweepIndex++;
-                publishSweepStatus("مسح الخريطة: " + sweepIndex + " من "
-                        + sweepGestures.size() + " سحبات.");
-                handler.postDelayed(() -> performNextSweepGesture(), 950);
+                awaitingCameraMotion = true;
+                gestureAcceptedAt = SystemClock.elapsedRealtime();
+                publishSweepStatus("قبل Android السحبة " + (sweepIndex + 1)
+                        + "؛ كننتظر دليل بصري على تحرك الخريطة...");
+                handler.postDelayed(() -> {
+                    if (sweepActive && awaitingCameraMotion) {
+                        awaitingCameraMotion = false;
+                        stopMapSweep("لم يظهر تغير بصري كافٍ بعد السحبة "
+                                + (sweepIndex + 1) + ". أوقفت المسح لتجنب اعتبار الكاميرا تحركت بلا دليل.");
+                    }
+                }, 6500);
+
             }
             @Override public void onCancelled(GestureDescription description) {
                 stopMapSweep("ألغى Android إحدى السحبات؛ تم إيقاف المسح.");
@@ -173,10 +186,26 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         if (!accepted) stopMapSweep("رفض Android تنفيذ السحبة؛ تم إيقاف المسح.");
     }
 
+
+    private void confirmCameraMotion(Intent intent) {
+        if (!sweepActive || !awaitingCameraMotion) return;
+        long capturedAt = intent.getLongExtra("capture_elapsed_ms", 0L);
+        if (capturedAt < gestureAcceptedAt) return;
+        if (!intent.getBooleanExtra("motion_detected", false)) return;
+        awaitingCameraMotion = false;
+        sweepIndex++;
+        float ratio = intent.getFloatExtra("changed_ratio", 0f);
+        publishSweepStatus("تأكد تغير بصري بعد السحبة " + sweepIndex + " من "
+                + sweepGestures.size() + " (نسبة التغير " + Math.round(ratio * 100f)
+                + "%). هذا دليل تغير بالصورة وليس إثباتاً قطعياً لحركة كاميرا الخريطة.");
+        handler.postDelayed(() -> performNextSweepGesture(), 1100);
+    }
+
     private void stopMapSweep(String message) {
         boolean wasActive = sweepActive || sweepPending;
         sweepActive = false;
         sweepPending = false;
+        awaitingCameraMotion = false;
         sweepGestures = java.util.Collections.emptyList();
         sweepIndex = 0;
         if (wasActive) publishSweepStatus(message);
