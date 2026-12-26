@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         service.putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
         else startService(service);
-        status.setText("تمت الموافقة على التقاط الشاشة. انتظر لحظة ثم اضغط تحليل آخر صورة.");
+        status.setText("تمت الموافقة! عندك 7 ثواني ترجع للعبة وتخلي نافذة منجم الجواهر باينة. غادي نلتقط الشاشة من بعد.");
     }
 
     private void analyzeLastCapture() {
