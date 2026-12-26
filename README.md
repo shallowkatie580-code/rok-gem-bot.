@@ -7,7 +7,7 @@ Android prototype for a Rise of Kingdoms gem-mine assistant.
 - On-device ML Kit OCR and conservative gem-deposit popup parsing.
 - Mine ranking logic prioritizing free Level 2 deposits, then Level 1.
 - Experimental red-region map proposals.
-- An explicit, user-started 3×3 serpentine map sweep using AccessibilityService drag gestures, with 58% viewport overlap, progress broadcasts, and a stop control. The sweep request is queued from the app, then GemScout returns to Rise of Kingdoms and starts the gestures once the game is foregrounded. The map must already be open manually.
+- An explicit, user-started 3×3 serpentine map sweep using AccessibilityService drag gestures, with 62% viewport overlap, progress broadcasts, and a stop control. The sweep request is queued from the app, then GemScout returns to Rise of Kingdoms and starts the gestures once the game is foregrounded. The map must already be open manually.
 - Popup OCR must identify a Level 1/2 gem deposit, known-free gatherer and positive reserves before the service attempts Gather; it then attempts the exact March control.
 - Unit tests for OCR parsing, mine ranking, map planning, march assignment and synthetic image proposals.
 
