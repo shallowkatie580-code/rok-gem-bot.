@@ -17,6 +17,8 @@ import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
 import java.io.File;
@@ -101,9 +103,13 @@ public class ScreenCaptureService extends Service {
                 if (image != null) image.close();
             }
         }, null);
-        virtualDisplay = projection.createVirtualDisplay("GemScoutCapture", metrics.widthPixels,
-                metrics.heightPixels, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                imageReader.getSurface(), null, null);
+        // Give the user time to switch back to the game after approving screen capture.
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (projection == null || imageReader == null) return;
+            virtualDisplay = projection.createVirtualDisplay("GemScoutCapture", metrics.widthPixels,
+                    metrics.heightPixels, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                    imageReader.getSurface(), null, null);
+        }, 7000L);
         return START_NOT_STICKY;
     }
 
