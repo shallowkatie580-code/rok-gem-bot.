@@ -1,0 +1,3 @@
+<resources>
+    <string name="accessibility_service_description">خدمة اختيارية للتحكم داخل لعبة Rise of Kingdoms فقط. لا تعمل إلا بعد تفعيلك اليدوي من إعدادات Android، ويمكن إيقافها من GemScout أو إعدادات النظام.</string>
+</resources>
