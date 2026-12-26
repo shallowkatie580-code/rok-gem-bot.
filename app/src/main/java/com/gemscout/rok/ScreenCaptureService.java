@@ -136,43 +136,65 @@ public class ScreenCaptureService extends Service {
 
 
     /**
-     * Compares a central map-only sample grid with the preceding frame.
-     * UI edges are excluded to reduce false motion from buttons/notifications.
-     * This is evidence of visual change, not proof of world-map camera movement.
+     * Estimates coherent camera translation by matching a downsampled luminance
+     * map against the previous frame. A global translation is required; isolated
+     * animation/noise should not pass merely because many pixels changed.
      */
     private void publishMapMotion(Bitmap frame) {
-        final int cols = 20, rows = 12;
+        final int cols = 48, rows = 28, maxShift = 5;
+        final float left = 0.10f, top = 0.16f, spanX = 0.80f, spanY = 0.68f;
         int[] current = new int[cols * rows];
         for (int gy = 0; gy < rows; gy++) {
             int y = Math.min(frame.getHeight() - 1,
-                    Math.max(0, Math.round(frame.getHeight() * (0.20f + 0.60f * (gy + 0.5f) / rows))));
+                    Math.max(0, Math.round(frame.getHeight() * (top + spanY * (gy + 0.5f) / rows))));
             for (int gx = 0; gx < cols; gx++) {
                 int x = Math.min(frame.getWidth() - 1,
-                        Math.max(0, Math.round(frame.getWidth() * (0.12f + 0.76f * (gx + 0.5f) / cols))));
+                        Math.max(0, Math.round(frame.getWidth() * (left + spanX * (gx + 0.5f) / cols))));
                 int color = frame.getPixel(x, y);
                 int r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
                 current[gy * cols + gx] = (r * 299 + g * 587 + b * 114) / 1000;
             }
         }
-        if (previousMapLuma != null) {
-            int changed = 0, totalDiff = 0;
-            for (int i = 0; i < current.length; i++) {
-                int diff = Math.abs(current[i] - previousMapLuma[i]);
-                totalDiff += diff;
-                if (diff >= 22) changed++;
+        if (previousMapLuma != null && previousMapLuma.length == current.length) {
+            int baseline = motionSad(previousMapLuma, current, cols, rows, 0, 0);
+            int best = Integer.MAX_VALUE, bestDx = 0, bestDy = 0;
+            for (int dy = -maxShift; dy <= maxShift; dy++) {
+                for (int dx = -maxShift; dx <= maxShift; dx++) {
+                    if (dx == 0 && dy == 0) continue;
+                    int score = motionSad(previousMapLuma, current, cols, rows, dx, dy);
+                    if (score < best) { best = score; bestDx = dx; bestDy = dy; }
+                }
             }
-            float changedRatio = changed / (float) current.length;
-            float meanDiff = totalDiff / (float) current.length;
-            boolean moved = changedRatio >= 0.18f && meanDiff >= 10f;
+            float improvement = baseline <= 0 ? 0f : (baseline - best) / (float) baseline;
+            boolean translated = (Math.abs(bestDx) + Math.abs(bestDy) >= 1)
+                    && improvement >= 0.16f && best <= 48;
             Intent event = new Intent("com.gemscout.MAP_MOTION");
             event.setPackage(getPackageName());
-            event.putExtra("motion_detected", moved);
-            event.putExtra("changed_ratio", changedRatio);
-            event.putExtra("mean_difference", meanDiff);
+            event.putExtra("motion_detected", translated);
+            event.putExtra("baseline_error", baseline);
+            event.putExtra("matched_error", best);
+            event.putExtra("match_improvement", improvement);
+            event.putExtra("motion_dx_cells", bestDx);
+            event.putExtra("motion_dy_cells", bestDy);
             event.putExtra("capture_elapsed_ms", SystemClock.elapsedRealtime());
             sendBroadcast(event);
         }
         previousMapLuma = current;
+    }
+
+    private int motionSad(int[] previous, int[] current, int width, int height,
+                          int dx, int dy) {
+        int total = 0, samples = 0;
+        int marginX = Math.abs(dx), marginY = Math.abs(dy);
+        for (int y = marginY; y < height - marginY; y++) {
+            int cy = y + dy;
+            for (int x = marginX; x < width - marginX; x++) {
+                int cx = x + dx;
+                total += Math.abs(previous[y * width + x] - current[cy * width + cx]);
+                samples++;
+            }
+        }
+        return samples == 0 ? Integer.MAX_VALUE : total / samples;
     }
 
     private void saveSample(ImageReader reader, DisplayMetrics metrics) {
