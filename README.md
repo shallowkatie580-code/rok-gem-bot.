@@ -6,7 +6,8 @@ Android prototype for a Rise of Kingdoms gem-mine assistant.
 - User-approved Android MediaProjection screen capture while a session is active.
 - On-device ML Kit OCR and conservative gem-deposit popup parsing.
 - Mine ranking logic prioritizing free Level 2 deposits, then Level 1.
-- Experimental red-region map proposals and an optional AccessibilityService interaction attempt.
+- Experimental red-region map proposals.
+- An explicit, user-started 3×3 serpentine map sweep using AccessibilityService drag gestures, with 22% viewport overlap, progress broadcasts, and a stop control. The sweep runs only while Rise of Kingdoms is foregrounded and requires the map to be opened manually.
 - Popup OCR must identify a Level 1/2 gem deposit, known-free gatherer and positive reserves before the service attempts Gather; it then attempts the exact March control.
 - Unit tests for OCR parsing, mine ranking, map planning, march assignment and synthetic image proposals.
 
@@ -15,7 +16,7 @@ This is **not an Ardega equivalent and is not a verified hands-off farming bot**
 
 The current map detector looks for red pixel regions. Public guides describe a small white gem marker in zoomed-out/dot map mode, so this red-region detector is not a reliable match for the real map marker. It can propose unrelated red UI or map objects. The AccessibilityService may therefore tap the wrong map object, and Unity game controls may not be exposed as accessibility nodes. The popup OCR gate reduces the chance of dispatching from an unrelated popup, but it does not make map recognition reliable.
 
-The app still lacks validated map-marker recognition across zoom levels, automatic map panning/coverage, live five-march state tracking, troop/commander selection, reliable march availability checks, and gathering-chain management. The interaction attempt has not been tested on a real device/game session. Do not treat a successful APK build or unit tests as proof that in-game automation works.
+The new map sweep can now issue a bounded sequence of eight planned drag gestures, but it does not verify that the game accepted each drag, measure actual world-map displacement, record explored world coordinates, or prove full map coverage. It must be tested on the target device and game UI. The app still lacks validated map-marker recognition across zoom levels, reliable mine identification, live five-march state tracking, troop/commander selection, reliable march availability checks, and gathering-chain management. The interaction attempt has not been tested on a real device/game session. Do not treat a successful APK build or unit tests as proof that in-game automation works.
 
 A real completion requires representative in-game map samples across zoom levels and device layouts, then device-level validation of each tap and dispatch step. Public popup screenshots alone are not enough to train or validate map-marker detection.
 
