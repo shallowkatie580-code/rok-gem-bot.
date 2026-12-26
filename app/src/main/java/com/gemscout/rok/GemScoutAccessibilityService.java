@@ -198,11 +198,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         int dx = intent.getIntExtra("motion_dx_cells", 0);
         int dy = intent.getIntExtra("motion_dy_cells", 0);
         MapSweepPlanner.Swipe expected = sweepGestures.get(sweepIndex);
-        int expectedDx = Integer.compare(expected.endX, expected.startX);
-        int expectedDy = Integer.compare(expected.endY, expected.startY);
-        boolean directionMatches = expectedDx != 0
-                ? dx * expectedDx > 0
-                : dy * expectedDy > 0;
+        boolean directionMatches = MapSweepPlanner.matchesSwipeDirection(expected, dx, dy);
         if (!directionMatches) {
             publishSweepStatus("بان تغيّر فالصورة ولكن اتجاه الانتقال ما مطابقش للسحبة "
                     + (sweepIndex + 1) + "؛ ما غاديش نحسبها ناجحة حتى يبان الاتجاه الصحيح.");
