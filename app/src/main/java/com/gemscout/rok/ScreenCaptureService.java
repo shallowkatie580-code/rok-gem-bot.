@@ -22,6 +22,10 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.ByteBuffer;
@@ -41,10 +45,13 @@ public class ScreenCaptureService extends Service {
     private ImageReader imageReader;
     private long lastSavedAt;
     private int framesSaved;
+    private boolean analyzing;
+    private TextRecognizer recognizer;
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (projection != null) return START_NOT_STICKY;
         createNotificationChannel();
+        if (recognizer == null) recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         startForegroundCompat(buildNotification("في انتظار أول صورة من اللعبة"));
         if (intent == null || !intent.hasExtra(EXTRA_RESULT_DATA)) {
             stopSelf();
@@ -126,6 +133,31 @@ public class ScreenCaptureService extends Service {
             }
             lastSavedAt = now;
             framesSaved++;
+            if (!analyzing && recognizer != null) {
+                analyzing = true;
+                Bitmap ocrBitmap = frame.copy(Bitmap.Config.ARGB_8888, false);
+                InputImage input = InputImage.fromBitmap(ocrBitmap, 0);
+                recognizer.process(input)
+                        .addOnSuccessListener(result -> {
+                            GemMineOcrAnalyzer.Observation found = GemMineOcrAnalyzer.parse(result.getText());
+                            String summary = found.isGemDeposit
+                                    ? "منجم جواهر مستوى " + found.level + " — المتبقي " + found.reserves
+                                    : "مراقبة نشطة — لم يتم تأكيد نافذة منجم";
+                            NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                            manager.notify(7, buildNotification(summary + " | عينات: " + framesSaved));
+                            Intent detected = new Intent("com.gemscout.OCR_RESULT");
+                            detected.setPackage(getPackageName());
+                            detected.putExtra("ocr_text", result.getText());
+                            detected.putExtra("gem_level", found.level);
+                            detected.putExtra("gem_reserves", found.reserves);
+                            sendBroadcast(detected);
+                        })
+                        .addOnFailureListener(error -> android.util.Log.e("GemScout", "OCR failed", error))
+                        .addOnCompleteListener(task -> {
+                            analyzing = false;
+                            ocrBitmap.recycle();
+                        });
+            }
             Intent event = new Intent("com.gemscout.CAPTURE_SAVED");
             event.setPackage(getPackageName());
             event.putExtra("frames_saved", framesSaved);
@@ -137,6 +169,7 @@ public class ScreenCaptureService extends Service {
         } finally {
             if (frame != null) frame.recycle();
             if (padded != null) padded.recycle();
+            if (frame != null) frame.recycle();
             if (image != null) image.close();
         }
     }
@@ -176,6 +209,6 @@ public class ScreenCaptureService extends Service {
         if (projection != null) { MediaProjection p = projection; projection = null; p.stop(); }
     }
 
-    @Override public void onDestroy() { releaseCapture(); super.onDestroy(); }
+    @Override public void onDestroy() { releaseCapture(); if (recognizer != null) { recognizer.close(); recognizer = null; } super.onDestroy(); }
     @Override public IBinder onBind(Intent intent) { return null; }
 }
