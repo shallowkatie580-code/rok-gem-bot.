@@ -27,6 +27,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     private static final String ACTION_START_SWEEP = "com.gemscout.START_MAP_SWEEP";
     private static final String ACTION_STOP_SWEEP = "com.gemscout.STOP_MAP_SWEEP";
     private boolean sweepActive;
+    private boolean sweepPending;
     private int frameWidth, frameHeight;
     private java.util.List<MapSweepPlanner.Swipe> sweepGestures =
             java.util.Collections.emptyList();
@@ -114,9 +115,11 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     private void startMapSweep() {
         if (sweepActive) return;
         if (!gameIsForeground()) {
-            publishSweepStatus("افتح Rise of Kingdoms أولاً، ثم افتح الخريطة واضغط بدء المسح.");
+            sweepPending = true;
+            publishSweepStatus("طلب المسح محفوظ. جارٍ انتظار رجوعك إلى Rise of Kingdoms...");
             return;
         }
+        sweepPending = false;
         if (frameWidth <= 0 || frameHeight <= 0) {
             publishSweepStatus("في انتظار أول صورة للشاشة؛ ابدأ مراقبة الشاشة ثم أعد المحاولة.");
             return;
@@ -171,8 +174,9 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     }
 
     private void stopMapSweep(String message) {
-        boolean wasActive = sweepActive;
+        boolean wasActive = sweepActive || sweepPending;
         sweepActive = false;
+        sweepPending = false;
         sweepGestures = java.util.Collections.emptyList();
         sweepIndex = 0;
         if (wasActive) publishSweepStatus(message);
@@ -206,7 +210,12 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if(sweepActive || state!=WAIT_MARCH || event==null || !gameIsForeground()) return;
+        if (event == null) return;
+        if (sweepPending && gameIsForeground()) {
+            startMapSweep();
+            return;
+        }
+        if(sweepActive || state!=WAIT_MARCH || !gameIsForeground()) return;
         if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 && event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
                 && event.getEventType()!=AccessibilityEvent.TYPE_VIEW_CLICKED) return;
