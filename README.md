@@ -1,17 +1,19 @@
 # GemScout — Android prototype
 
-GemScout is an independent Android assistant prototype for Rise of Kingdoms. This repository currently builds a debug APK with an accessibility-service foundation and a local status screen.
+Independent Android prototype for a Rise of Kingdoms gem-mine assistant.
 
-## Current scope (0.1.0)
-- Android app shell and accessibility-service registration.
-- Explicit user-controlled enablement through Android Accessibility settings.
-- Local event/text observation only; no account login, credential collection, network upload, or unattended game actions.
+## Current version: 0.2.0
+- Android app shell and opt-in AccessibilityService foundation.
+- A deterministic mine-ranking module that accepts externally detected candidates.
+- Unit tests for level priority, occupancy filtering, confidence threshold, and distance tie-breaking.
+- GitHub Actions workflow intended to build and upload a debug APK.
 
-## Important limitation
-Rise of Kingdoms renders much of its world map as game graphics. Accessibility events alone cannot reliably identify gem mines, their levels, occupancy, or march state. Automated mine recognition and reliable march control are **not implemented** in this prototype and require a separately validated on-device vision workflow.
+## Important status
+**This is not an Ardega-equivalent yet.** The app does not currently capture the game screen, visually detect gem mines, read march status, or issue game commands. The ranking module only processes candidate observations supplied by another component. These capabilities need implementation and validation on a real device before describing this as an automatic bot.
 
 ## Build
-Open with Android Studio (AGP 8.7.3, JDK 17, compile SDK 35), or run `gradle assembleDebug` in an environment with Android SDK installed.
+Android Gradle Plugin 8.7.3, Gradle 8.9, JDK 17, Android SDK 35.
+Run gradle testDebugUnitTest assembleDebug in an Android SDK environment.
 
-## Permissions
-The accessibility service is optional and must be enabled manually by the device owner in Android Settings. It does not start automatically.
+## Privacy and control
+No game password or account credentials are requested. Accessibility access is optional and user-enabled in Android Settings. The service currently logs event types only.
