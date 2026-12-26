@@ -130,9 +130,9 @@ public class GemScoutAccessibilityService extends AccessibilityService {
             publishSweepStatus("في انتظار أول صورة للشاشة؛ ابدأ مراقبة الشاشة ثم أعد المحاولة.");
             return;
         }
-        // Conservative 3x3 sweep with 45% viewport overlap to keep each camera shift trackable; map must already be open.
+        // Conservative 3x3 sweep with 58% viewport overlap to keep each camera shift trackable; map must already be open.
         sweepGestures = MapSweepPlanner.createSwipes(
-                frameWidth, frameHeight, 3, 3, 0.12f, 0.45f);
+                frameWidth, frameHeight, 3, 3, 0.12f, 0.58f);
         if (sweepGestures.isEmpty()) {
             publishSweepStatus("تعذر إعداد مسار آمن لمسح الخريطة.");
             return;
