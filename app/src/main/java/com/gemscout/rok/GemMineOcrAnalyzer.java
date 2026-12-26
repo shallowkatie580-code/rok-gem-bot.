@@ -10,7 +10,9 @@ public final class GemMineOcrAnalyzer {
     private static final Pattern LEVEL_AFTER = Pattern.compile("([1-4])\\s*(?:level|lvl)", Pattern.CASE_INSENSITIVE);
     private static final Pattern RESERVES = Pattern.compile("(?:reserves?|remaining|available|gems?\\s*(?:left|remaining))\\s*[:：=-]?\\s*([0-9oIl, .]+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern NUMBER = Pattern.compile("[0-9]+");
-    private static final Pattern GATHERER = Pattern.compile("(?:gatherer|gathering|collector)\\s*[:：=-]?\\s*([^\\r\\n]+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern GATHERER = Pattern.compile("(?:gatherer|gathering|collector|الجامع|المجمع)\\\\s*[:：=-]?\\\\s*([^\\\\r\\\\n]+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern AR_LEVEL = Pattern.compile("(?:المستوى|مستوى)\\\\s*[:：#-]?\\\\s*([1-4])");
+    private static final Pattern AR_RESERVES = Pattern.compile("(?:الاحتياطي|المخزون|المتبقي|الجواهر المتبقية)\\\\s*[:：=-]?\\\\s*([0-9٠-٩,، .]+)");
 
     private GemMineOcrAnalyzer() {}
 
@@ -58,7 +60,9 @@ public final class GemMineOcrAnalyzer {
         Matcher gm = GATHERER.matcher(normalized);
         boolean gathererKnown = gm.find();
         String gatherer = gathererKnown ? gm.group(1).trim() : "";
-        boolean none = gathererKnown && (gatherer.matches("none\\W*") || gatherer.matches("no one\\W*") || gatherer.matches("لا أحد\\W*"));
+        boolean none = gathererKnown && (gatherer.matches("none\\\\W*") || gatherer.matches("no one\\\\W*")
+                || gatherer.matches("لا أحد\\\\W*") || gatherer.matches("لا يوجد\\\\W*")
+                || gatherer.matches("لايوجد\\\\W*") || gatherer.matches("فارغ\\\\W*"));
         boolean free = none;
         boolean occupied = gathererKnown && !none && !gatherer.isEmpty();
         // Require both the gem keyword and a deposit/mine keyword; generic food/wood deposits must never qualify.
