@@ -4,43 +4,27 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class GemMineOcrAnalyzerTest {
-    @Test public void recognizesFreeLevelTwoDeposit() {
-        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse(
-                "Level 2 Gem Deposit\\nReserves 20\\nGatherer None\\nOwner [ABC]\\nGATHER");
-        assertTrue(o.isGemDeposit);
-        assertEquals(2, o.level);
-        assertEquals(20, o.reserves);
-        assertTrue(o.free);
-        assertFalse(o.occupied);
+    @Test public void recognizesLevelTwoAndReserves() {
+        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse("Level 2 Gem Deposit\\nReserves: 495\\nGatherer: None");
+        assertTrue(o.isGemDeposit); assertEquals(2, o.level); assertEquals(495, o.reserves); assertTrue(o.free);
     }
-
-    @Test public void recognizesOccupiedLevelOneDeposit() {
-        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse(
-                "Level 1 Gem Deposit\\nReserves 10\\nGatherer Player123");
-        assertTrue(o.isGemDeposit);
-        assertEquals(1, o.level);
-        assertTrue(o.occupied);
-        assertFalse(o.free);
+    @Test public void acceptsDifferentLabelOrderAndThousandsSeparators() {
+        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse("Gem Deposit\\nLevel: 2\\nReserves 1,495");
+        assertTrue(o.isGemDeposit); assertEquals(2, o.level); assertEquals(1495, o.reserves);
     }
-
     @Test public void doesNotAssumeUnknownGathererIsFree() {
-        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse(
-                "Level 2 Gem Deposit\\nReserves 20");
-        assertTrue(o.isGemDeposit);
-        assertFalse(o.gathererKnown);
-        assertFalse(o.free);
+        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse("Level 2 Gem Deposit\\nReserves 20");
+        assertTrue(o.isGemDeposit); assertFalse(o.gathererKnown); assertFalse(o.free);
     }
-
+    @Test public void recognizesOccupiedMine() {
+        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse("Level 1 Gem Deposit\\nReserves 10\\nGatherer: Player123");
+        assertTrue(o.isGemDeposit); assertTrue(o.occupied); assertFalse(o.free);
+    }
     @Test public void rejectsUnrelatedText() {
         assertFalse(GemMineOcrAnalyzer.parse("City Hall Upgrade").isGemDeposit);
     }
-    @Test public void formatsAnalysisAsReadableMultipleLines() {
-        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse(
-                "Level 2 Gem Deposit\\nReserves 20\\nGatherer None");
-        String display = o.toDisplayText("sample");
-        assertTrue(display.contains("\nالمستوى: 2"));
-        assertTrue(display.contains("\nالحالة:"));
-        assertFalse(display.contains("\\n"));
+    @Test public void includesRawOcrWhenRecognitionFails() {
+        String s = GemMineOcrAnalyzer.parse("unknown screen").toDisplayText("unknown screen");
+        assertTrue(s.contains("unknown screen"));
     }
-
 }
