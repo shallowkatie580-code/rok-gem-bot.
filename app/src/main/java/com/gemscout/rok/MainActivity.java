@@ -166,6 +166,11 @@ public class MainActivity extends Activity {
             else registerReceiver(liveResults, filter);
             receiverRegistered = true;
         }
+        String savedSweepStatus = getSharedPreferences("gemscout_state", MODE_PRIVATE)
+                .getString("map_sweep_status", null);
+        if (savedSweepStatus != null && !savedSweepStatus.isEmpty()) {
+            mapStatus.setText(savedSweepStatus);
+        }
     }
 
     @Override protected void onPause() {
