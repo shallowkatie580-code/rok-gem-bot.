@@ -2,6 +2,8 @@ package com.gemscout.rok;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.media.projection.MediaProjectionManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
@@ -10,6 +12,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
+    private static final int REQUEST_CAPTURE = 41;
     private TextView status;
 
     @Override public void onCreate(Bundle savedInstanceState) {
@@ -36,11 +39,16 @@ public class MainActivity extends Activity {
         root.addView(subtitle);
 
         status = new TextView(this);
-        status.setText("الحالة: نسخة تجريبية قيد التطوير\n\nمحرك ترتيب المناجم يعمل على بيانات الاختبار فقط. لم يتم بعد تفعيل التقاط شاشة اللعبة أو اكتشاف المناجم تلقائياً أو إرسال المسيرات.");
+        status.setText("الحالة: محرك ترتيب المناجم جاهز للاختبار. التقاط الشاشة متاح بموافقتك، أما اكتشاف المناجم وإرسال المسيرات تلقائياً فما زالا قيد التطوير.");
         status.setTextSize(16);
         status.setTextColor(0xFF263238);
         status.setPadding(0, 18, 0, 24);
         root.addView(status);
+
+        Button capture = new Button(this);
+        capture.setText("التقاط صورة الشاشة بموافقتي");
+        capture.setOnClickListener(v -> requestScreenCapture());
+        root.addView(capture);
 
         Button settings = new Button(this);
         settings.setText("إعدادات إمكانية الوصول");
@@ -48,10 +56,30 @@ public class MainActivity extends Activity {
         root.addView(settings);
 
         TextView footer = new TextView(this);
-        footer.setText("\nلا تدخل كلمة مرور اللعبة أو بيانات حسابك داخل GemScout.");
+        footer.setText("\nالصورة تُحفظ محلياً داخل التطبيق ولا تُرسل إلى أي خادم. لا تدخل كلمة مرور اللعبة أو بيانات حسابك.");
         footer.setTextSize(13);
         footer.setTextColor(0xFF64748B);
         root.addView(footer);
         setContentView(root);
+    }
+
+    private void requestScreenCapture() {
+        MediaProjectionManager manager = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+        startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_CAPTURE) return;
+        if (resultCode != RESULT_OK || data == null) {
+            status.setText("لم تتم الموافقة على التقاط الشاشة.");
+            return;
+        }
+        Intent service = new Intent(this, ScreenCaptureService.class);
+        service.putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode);
+        service.putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+        else startService(service);
+        status.setText("تمت الموافقة. يجري التقاط صورة واحدة وحفظها محلياً داخل التطبيق.");
     }
 }
