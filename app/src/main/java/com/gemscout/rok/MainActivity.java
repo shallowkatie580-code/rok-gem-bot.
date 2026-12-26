@@ -46,6 +46,8 @@ public class MainActivity extends Activity {
                         + " نقاط حمراء مرشحة" + (count > 0
                         ? " — أعلى ثقة " + Math.round(confidence * 100f) + "% — إحداثيات تقريبية: " + positions
                         : "") + ". الإحداثيات للتشخيص فقط وليست تأكيداً لمناجم.");
+            } else if ("com.gemscout.MAP_SWEEP_STATUS".equals(intent.getAction())) {
+                mapStatus.setText(intent.getStringExtra("status"));
             }
         }
     };
@@ -98,6 +100,25 @@ public class MainActivity extends Activity {
         capture.setOnClickListener(v -> requestScreenCapture());
         root.addView(capture);
 
+        Button startSweep = new Button(this);
+        startSweep.setText("بدء مسح الخريطة (3×3)");
+        startSweep.setOnClickListener(v -> {
+            Intent sweep = new Intent("com.gemscout.START_MAP_SWEEP");
+            sweep.setPackage(getPackageName());
+            sendBroadcast(sweep);
+            mapStatus.setText("طلب بدء المسح. تأكد أن اللعبة مفتوحة والخريطة ظاهرة وخدمة الوصول مفعّلة.");
+        });
+        root.addView(startSweep);
+
+        Button stopSweep = new Button(this);
+        stopSweep.setText("إيقاف مسح الخريطة");
+        stopSweep.setOnClickListener(v -> {
+            Intent sweep = new Intent("com.gemscout.STOP_MAP_SWEEP");
+            sweep.setPackage(getPackageName());
+            sendBroadcast(sweep);
+        });
+        root.addView(stopSweep);
+
         Button stop = new Button(this);
         stop.setText("إيقاف المراقبة");
         stop.setOnClickListener(v -> stopMonitoring());
@@ -137,6 +158,7 @@ public class MainActivity extends Activity {
             IntentFilter filter = new IntentFilter();
             filter.addAction("com.gemscout.OCR_RESULT");
             filter.addAction("com.gemscout.MAP_CANDIDATES");
+            filter.addAction("com.gemscout.MAP_SWEEP_STATUS");
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(liveResults, filter, Context.RECEIVER_NOT_EXPORTED);
             else registerReceiver(liveResults, filter);
             receiverRegistered = true;
@@ -155,6 +177,9 @@ public class MainActivity extends Activity {
         Intent stop = new Intent(this, ScreenCaptureService.class);
         stop.setAction(ScreenCaptureService.ACTION_STOP);
         startService(stop);
+        Intent sweepStop = new Intent("com.gemscout.STOP_MAP_SWEEP");
+        sweepStop.setPackage(getPackageName());
+        sendBroadcast(sweepStop);
         Intent automationStop = new Intent("com.gemscout.STOP_AUTOMATION");
         automationStop.setPackage(getPackageName());
         sendBroadcast(automationStop);
