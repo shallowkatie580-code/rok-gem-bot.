@@ -1,7 +1,7 @@
 package com.gemscout.rok;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -24,13 +24,14 @@ public final class GemMapMarkerDetector {
 
     public static List<Candidate> detect(int[] argb, int width, int height, int maxCandidates) {
         List<Candidate> out = new ArrayList<>();
-        if (argb == null || width <= 0 || height <= 0 || argb.length < width * height || maxCandidates <= 0)
+        if (argb == null || width <= 0 || height <= 0 || (long) width * height > argb.length || maxCandidates <= 0)
             return out;
-        boolean[] seen = new boolean[width * height];
-        int[] queue = new int[width * height];
-        int minPixels = Math.max(5, (width * height) / 180000);
-        int maxPixels = Math.max(minPixels + 1, (width * height) / 35);
-        for (int start=0; start<argb.length && out.size()<maxCandidates; start++) {
+        int size=width*height;
+        boolean[] seen = new boolean[size];
+        int[] queue = new int[size];
+        int minPixels = Math.max(5, size / 180000);
+        int maxPixels = Math.max(minPixels + 1, size / 6);
+        for (int start=0; start<size; start++) {
             if (seen[start] || !isGemRed(argb[start])) continue;
             int head=0, tail=0, minX=width, minY=height, maxX=0, maxY=0;
             seen[start]=true; queue[tail++]=start;
@@ -52,9 +53,11 @@ public final class GemMapMarkerDetector {
             if (ratio<0.48f || ratio>2.05f) continue;
             float density=tail/(float)(bw*bh);
             float shape=1f-Math.min(1f,Math.abs(1f-ratio));
-            float confidence=Math.min(0.95f,0.48f + 0.30f*density + 0.17f*shape);
+            float confidence=Math.min(0.95f, 0.48f + 0.30f*density + 0.17f*shape);
             out.add(new Candidate((minX+maxX)/2,(minY+maxY)/2,bw,bh,tail,confidence));
         }
+        out.sort(Comparator.comparingDouble((Candidate c) -> c.confidence).reversed());
+        if (out.size()>maxCandidates) return new ArrayList<>(out.subList(0,maxCandidates));
         return out;
     }
 
