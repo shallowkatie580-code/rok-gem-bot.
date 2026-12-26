@@ -24,6 +24,8 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     private static final int IDLE=0, WAIT_POPUP=1, WAIT_MARCH=2;
     private int state=IDLE;
     private long lastTapAt;
+    private int lastX=-1, lastY=-1;
+    private long lastMineTapAt;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private BroadcastReceiver receiver;
 
@@ -58,9 +60,15 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     private void tryCandidate(Intent intent) {
         if(state!=IDLE || !gameIsForeground()) return;
         int[] centers=intent.getIntArrayExtra("candidate_centers");
-        if(centers==null || centers.length<2) return;
+        float[] scores=intent.getFloatArrayExtra("candidate_scores");
+        int fw=intent.getIntExtra("frame_width",0), fh=intent.getIntExtra("frame_height",0);
+        if(centers==null || centers.length<2 || scores==null || scores.length==0 || fw<=0 || fh<=0) return;
         int x=centers[0], y=centers[1];
-        if(x<=0 || y<=0) return;
+        // Ignore weak proposals and screen chrome; only consider the central map viewport.
+        if(scores[0]<0.72f || x<fw*0.15f || x>fw*0.85f || y<fh*0.18f || y>fh*0.82f) return;
+        long now=System.currentTimeMillis();
+        if(lastX>=0 && now-lastMineTapAt<25000 && Math.abs(x-lastX)<90 && Math.abs(y-lastY)<90) return;
+        lastX=x; lastY=y; lastMineTapAt=now;
         state=WAIT_POPUP;
         lastTapAt=System.currentTimeMillis();
         Path path=new Path(); path.moveTo(x,y);
