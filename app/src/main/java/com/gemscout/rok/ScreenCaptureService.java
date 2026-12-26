@@ -36,6 +36,7 @@ import java.nio.ByteBuffer;
  * Frames are sampled locally; no network upload and no game input is sent.
  */
 public class ScreenCaptureService extends Service {
+    public static final String ACTION_STOP = "com.gemscout.STOP_CAPTURE";
     public static final String EXTRA_RESULT_CODE = "result_code";
     public static final String EXTRA_RESULT_DATA = "result_data";
     private static final String CHANNEL_ID = "gemscout_capture";
@@ -49,6 +50,10 @@ public class ScreenCaptureService extends Service {
     private TextRecognizer recognizer;
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            stopCapture();
+            return START_NOT_STICKY;
+        }
         if (projection != null) return START_NOT_STICKY;
         createNotificationChannel();
         if (recognizer == null) recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
