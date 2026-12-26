@@ -37,4 +37,23 @@ public class GemMineOcrAnalyzerTest {
         String s = GemMineOcrAnalyzer.parse("unknown screen").toDisplayText("unknown screen");
         assertTrue(s.contains("unknown screen"));
     }
+
+    @Test public void recognizesArabicGemMineAndFreeGatherer() {
+        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse(
+                "منجم جواهر\nالمستوى: ٢\nالمخزون: ١٬٤٩٥\nالجامع: لا أحد");
+        assertTrue(o.isGemDeposit);
+        assertEquals(2, o.level);
+        assertEquals(1495, o.reserves);
+        assertTrue(o.gathererKnown);
+        assertTrue(o.free);
+    }
+
+    @Test public void recognizesArabicOccupiedGatherer() {
+        GemMineOcrAnalyzer.Observation o = GemMineOcrAnalyzer.parse(
+                "منجم جواهر\nالمستوى 1\nالمتبقي: 500\nالجامع: لاعب");
+        assertTrue(o.isGemDeposit);
+        assertTrue(o.occupied);
+        assertFalse(o.free);
+    }
+
 }
