@@ -106,7 +106,10 @@ public class MainActivity extends Activity {
             Intent sweep = new Intent("com.gemscout.START_MAP_SWEEP");
             sweep.setPackage(getPackageName());
             sendBroadcast(sweep);
-            mapStatus.setText("طلب بدء المسح. تأكد أن اللعبة مفتوحة والخريطة ظاهرة وخدمة الوصول مفعّلة.");
+            mapStatus.setText("تم حفظ طلب المسح. غادي نرجعك للعبة؛ خاص الخريطة تكون محلولة وخدمة الوصول مفعّلة.");
+            Intent game = getPackageManager().getLaunchIntentForPackage("com.lilithgame.roc.gp");
+            if (game != null) startActivity(game);
+            else mapStatus.setText("ما لقيتش Rise of Kingdoms. حل اللعبة يدوياً ثم أعد المحاولة.");
         });
         root.addView(startSweep);
 
