@@ -84,9 +84,10 @@ public final class MapSweepPlanner {
         }
         List<Point> points = create(width, height, columns, rows, marginRatio);
         if (points.isEmpty()) return Collections.emptyList();
-        // Move by the non-overlapping portion of a viewport; overlapRatio is the retained overlap.
-        int dx = Math.max(1, Math.round(width * (1f - 2f * marginRatio) * (1f - overlapRatio)));
-        int dy = Math.max(1, Math.round(height * (1f - 2f * marginRatio) * (1f - overlapRatio)));
+        // Keep half of the requested overlap at each edge; the resulting drag
+        // spans the non-overlapping viewport fraction.
+        int dx = Math.max(1, Math.round(width * (1f - 2f * marginRatio) * overlapRatio / 2f));
+        int dy = Math.max(1, Math.round(height * (1f - 2f * marginRatio) * overlapRatio / 2f));
         int centerX = width / 2;
         int centerY = height / 2;
         int left = Math.round(width * marginRatio);
