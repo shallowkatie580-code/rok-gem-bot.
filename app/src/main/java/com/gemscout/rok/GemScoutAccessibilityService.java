@@ -1,0 +1,120 @@
+package com.gemscout.rok;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Path;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.Locale;
+
+/**
+ * Optional, user-enabled game helper. It only acts inside the official RoK package.
+ * A red marker is merely a tap proposal; OCR must confirm a free gem deposit
+ * before Gather is clicked. March is clicked only on the subsequent panel.
+ */
+public class GemScoutAccessibilityService extends AccessibilityService {
+    private static final String GAME_PACKAGE = "com.lilithgame.roc.gp";
+    private static final int IDLE=0, WAIT_POPUP=1, WAIT_MARCH=2;
+    private int state=IDLE;
+    private long lastTapAt;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private BroadcastReceiver receiver;
+
+    @Override protected void onServiceConnected() {
+        super.onServiceConnected();
+        receiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                if ("com.gemscout.MAP_CANDIDATES".equals(intent.getAction())) {
+                    tryCandidate(intent);
+                } else if ("com.gemscout.OCR_RESULT".equals(intent.getAction())) {
+                    confirmMine(intent.getStringExtra("ocr_text"));
+                } else if ("com.gemscout.STOP_AUTOMATION".equals(intent.getAction())) {
+                    state=IDLE;
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter();
+        filter.addAction("com.gemscout.MAP_CANDIDATES");
+        filter.addAction("com.gemscout.OCR_RESULT");
+        filter.addAction("com.gemscout.STOP_AUTOMATION");
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(receiver, filter);
+    }
+
+    private boolean gameIsForeground() {
+        AccessibilityNodeInfo root=getRootInActiveWindow();
+        if(root==null) return false;
+        CharSequence pkg=root.getPackageName();
+        return pkg!=null && GAME_PACKAGE.contentEquals(pkg);
+    }
+
+    private void tryCandidate(Intent intent) {
+        if(state!=IDLE || !gameIsForeground()) return;
+        int[] centers=intent.getIntArrayExtra("candidate_centers");
+        if(centers==null || centers.length<2) return;
+        int x=centers[0], y=centers[1];
+        if(x<=0 || y<=0) return;
+        state=WAIT_POPUP;
+        lastTapAt=System.currentTimeMillis();
+        Path path=new Path(); path.moveTo(x,y);
+        GestureDescription gesture=new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(path,0,90)).build();
+        boolean sent=dispatchGesture(gesture,null,null);
+        if(!sent) state=IDLE;
+        handler.postDelayed(() -> {
+            if(state==WAIT_POPUP && System.currentTimeMillis()-lastTapAt>=6500) state=IDLE;
+        },6800);
+    }
+
+    private void confirmMine(String raw) {
+        if(state!=WAIT_POPUP || System.currentTimeMillis()-lastTapAt>6500) return;
+        GemMineOcrAnalyzer.Observation mine=GemMineOcrAnalyzer.parse(raw);
+        if(!mine.isGemDeposit || (mine.level!=2 && mine.level!=1)
+                || !mine.gathererKnown || !mine.free || mine.reserves<=0) {
+            state=IDLE;
+            return;
+        }
+        if(!gameIsForeground()) { state=IDLE; return; }
+        boolean clicked=clickExact(getRootInActiveWindow(),"gather");
+        if(!clicked) clicked=clickExact(getRootInActiveWindow(),"جمع");
+        if(clicked) {
+            state=WAIT_MARCH;
+            handler.postDelayed(() -> { if(state==WAIT_MARCH) state=IDLE; },10000);
+        } else state=IDLE;
+    }
+
+    @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        if(state!=WAIT_MARCH || event==null || !gameIsForeground()) return;
+        if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+                && event.getEventType()!=AccessibilityEvent.TYPE_VIEW_CLICKED) return;
+        if(clickExact(getRootInActiveWindow(),"march")) state=IDLE;
+    }
+
+    private boolean clickExact(AccessibilityNodeInfo node,String wanted) {
+        if(node==null) return false;
+        CharSequence text=node.getText();
+        CharSequence desc=node.getContentDescription();
+        boolean match=(text!=null && wanted.equals(text.toString().trim().toLowerCase(Locale.ROOT)))
+                || (desc!=null && wanted.equals(desc.toString().trim().toLowerCase(Locale.ROOT)));
+        if(match && node.isEnabled() && node.isClickable()) return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        for(int i=0;i<node.getChildCount();i++) {
+            if(clickExact(node.getChild(i),wanted)) return true;
+        }
+        return false;
+    }
+
+    @Override public void onInterrupt() { state=IDLE; }
+    @Override public void onDestroy() {
+        if(receiver!=null) { try { unregisterReceiver(receiver); } catch(Exception ignored) {} }
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+}
