@@ -103,6 +103,11 @@ public class MainActivity extends Activity {
         stop.setOnClickListener(v -> stopMonitoring());
         root.addView(stop);
 
+        Button accessibility = new Button(this);
+        accessibility.setText("تفعيل الإرسال التلقائي (إعدادات Android)");
+        accessibility.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        root.addView(accessibility);
+
         Button analyze = new Button(this);
         analyze.setText("إعادة تحليل آخر صورة محفوظة");
         analyze.setOnClickListener(v -> analyzeLastCapture());
@@ -140,6 +145,9 @@ public class MainActivity extends Activity {
         Intent stop = new Intent(this, ScreenCaptureService.class);
         stop.setAction(ScreenCaptureService.ACTION_STOP);
         startService(stop);
+        Intent automationStop = new Intent("com.gemscout.STOP_AUTOMATION");
+        automationStop.setPackage(getPackageName());
+        sendBroadcast(automationStop);
         status.setText("طلبنا إيقاف المراقبة. تأكد من اختفاء إشعار GemScout ومؤشر مشاركة الشاشة.");
     }
 
