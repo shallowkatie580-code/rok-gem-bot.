@@ -79,7 +79,7 @@ public final class MapSweepPlanner {
         if (width <= 0 || height <= 0 || columns <= 0 || rows <= 0
                 || columns > 10 || rows > 10
                 || Float.isNaN(overlapRatio) || Float.isInfinite(overlapRatio)
-                || overlapRatio < 0.10f || overlapRatio > 0.45f) {
+                || overlapRatio < 0.10f || overlapRatio > 0.70f) {
             return Collections.emptyList();
         }
         List<Point> points = create(width, height, columns, rows, marginRatio);
