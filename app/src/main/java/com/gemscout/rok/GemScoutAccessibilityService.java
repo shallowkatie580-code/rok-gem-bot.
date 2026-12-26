@@ -194,10 +194,13 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         if (!intent.getBooleanExtra("motion_detected", false)) return;
         awaitingCameraMotion = false;
         sweepIndex++;
-        float ratio = intent.getFloatExtra("changed_ratio", 0f);
-        publishSweepStatus("تأكد تغير بصري بعد السحبة " + sweepIndex + " من "
-                + sweepGestures.size() + " (نسبة التغير " + Math.round(ratio * 100f)
-                + "%). هذا دليل تغير بالصورة وليس إثباتاً قطعياً لحركة كاميرا الخريطة.");
+        int dx = intent.getIntExtra("motion_dx_cells", 0);
+        int dy = intent.getIntExtra("motion_dy_cells", 0);
+        float improvement = intent.getFloatExtra("match_improvement", 0f);
+        publishSweepStatus("رُصد انتقال متناسق للصورة بعد السحبة " + sweepIndex + " من "
+                + sweepGestures.size() + " (اتجاه العينة: " + dx + "," + dy
+                + "؛ تحسن المطابقة: " + Math.round(improvement * 100f)
+                + "%). هاد تقدير لحركة الكاميرا خاصو تأكيد داخل اللعبة.");
         handler.postDelayed(() -> performNextSweepGesture(), 1100);
     }
 
