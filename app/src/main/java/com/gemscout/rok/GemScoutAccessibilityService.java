@@ -48,6 +48,9 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     }
     private boolean armed;
     private int state=IDLE;
+    private final MarchFleetController fleet = new MarchFleetController();
+    private MarchFleetPlanner.Assignment pendingAssignment;
+    private static final long MARCH_OBSERVATION_TTL_MS = 15000L;
     private long lastTapAt;
     private int lastX=-1, lastY=-1;
     private long lastMineTapAt;
@@ -292,6 +295,7 @@ public class GemScoutAccessibilityService extends AccessibilityService {
         // Only trust a frame captured after the tap; reject stale or delayed OCR.
         if (state != WAIT_POPUP || capturedAt < lastTapAt
                 || receivedAt - capturedAt > 6500L || capturedAt > receivedAt + 1000L) return;
+        observeMarchesFromUi(getRootInActiveWindow());
         GemMineOcrAnalyzer.Observation mine = GemMineOcrAnalyzer.parse(raw);
         if (!mine.isGemDeposit || (mine.level != 2 && mine.level != 1)
                 || !mine.gathererKnown || !mine.free || mine.reserves <= 0) {
@@ -299,6 +303,16 @@ public class GemScoutAccessibilityService extends AccessibilityService {
             return;
         }
         if (!gameIsForeground()) { state = IDLE; return; }
+        List<MineCandidate> oneMine = new ArrayList<>();
+        oneMine.add(new MineCandidate(mine.level, false, mine.confidence, 0f));
+        List<MarchFleetPlanner.Assignment> plan = fleet.plan(oneMine,
+                SystemClock.elapsedRealtime(), MARCH_OBSERVATION_TTL_MS, 0.80f);
+        if (plan.isEmpty()) {
+            state = IDLE;
+            publishFleetStatus("ما نقدرش نرسل: ما لقيتش مسيرة حالتها متاحة ومؤكدة فواجهة اللعبة.");
+            return;
+        }
+        pendingAssignment = plan.get(0);
         boolean clicked = clickExact(getRootInActiveWindow(), "gather");
         if (!clicked) clicked = clickExact(getRootInActiveWindow(), "جمع");
         if (clicked) {
@@ -313,11 +327,51 @@ public class GemScoutAccessibilityService extends AccessibilityService {
             startMapSweep();
             return;
         }
-        if(sweepActive || state!=WAIT_MARCH || !gameIsForeground()) return;
         if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 && event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
                 && event.getEventType()!=AccessibilityEvent.TYPE_VIEW_CLICKED) return;
-        if(clickExact(getRootInActiveWindow(),"march") || clickExact(getRootInActiveWindow(),"انطلاق") || clickExact(getRootInActiveWindow(),"مسير")) state=IDLE;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        observeMarchesFromUi(root);
+        if(sweepActive || state!=WAIT_MARCH || !gameIsForeground()) return;
+        boolean clicked = clickExact(root,"march") || clickExact(root,"انطلاق") || clickExact(root,"مسير");
+        if (clicked && pendingAssignment != null) {
+            boolean recorded = fleet.confirmDispatch(pendingAssignment,
+                    SystemClock.elapsedRealtime(), MARCH_OBSERVATION_TTL_MS);
+            publishFleetStatus(recorded
+                    ? "تسجل ضغط إرسال المسيرة " + pendingAssignment.marchId + ". ننتظر تأكيد حالتها من واجهة اللعبة."
+                    : "ضغطنا زر الانطلاق ولكن لم نقدر نثبت حجز المسيرة؛ التوقف آمن.");
+            pendingAssignment = null;
+            state=IDLE;
+        }
+    }
+
+    private void observeMarchesFromUi(AccessibilityNodeInfo root) {
+        if (root == null) return;
+        StringBuilder visible = new StringBuilder();
+        appendVisibleText(root, visible);
+        long now = SystemClock.elapsedRealtime();
+        for (int id = 1; id <= MarchFleetPlanner.MAX_MARCHES; id++) {
+            MarchFleetPlanner.MarchState observed = MarchUiStateParser.parseOne(visible.toString(), id);
+            if (observed != MarchFleetPlanner.MarchState.UNKNOWN)
+                fleet.updateState(id, observed, now);
+        }
+    }
+
+    private void appendVisibleText(AccessibilityNodeInfo node, StringBuilder out) {
+        if (node == null) return;
+        CharSequence value = node.getText(), description = node.getContentDescription();
+        if (value != null && value.length() > 0) out.append(value).append('\\n');
+        if (description != null && description.length() > 0) out.append(description).append('\\n');
+        for (int i = 0; i < node.getChildCount(); i++) appendVisibleText(node.getChild(i), out);
+    }
+
+    private void publishFleetStatus(String message) {
+        getSharedPreferences("gemscout_state", MODE_PRIVATE).edit()
+                .putString("march_fleet_status", message).apply();
+        Intent event = new Intent("com.gemscout.MARCH_FLEET_STATUS");
+        event.setPackage(getPackageName());
+        event.putExtra("status", message);
+        sendBroadcast(event);
     }
 
     private boolean clickExact(AccessibilityNodeInfo node,String wanted) {
