@@ -360,8 +360,8 @@ public class GemScoutAccessibilityService extends AccessibilityService {
     private void appendVisibleText(AccessibilityNodeInfo node, StringBuilder out) {
         if (node == null) return;
         CharSequence value = node.getText(), description = node.getContentDescription();
-        if (value != null && value.length() > 0) out.append(value).append('\\n');
-        if (description != null && description.length() > 0) out.append(description).append('\\n');
+        if (value != null && value.length() > 0) out.append(value).append("\n");
+        if (description != null && description.length() > 0) out.append(description).append("\n");
         for (int i = 0; i < node.getChildCount(); i++) appendVisibleText(node.getChild(i), out);
     }
 
